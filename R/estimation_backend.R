@@ -92,7 +92,11 @@
   list(options = default_stan, grainsize = grainsize)
 }
 
-.resolve_stan_kernel <- function(stan_kernel, stan_data) {
+.resolve_stan_kernel <- function(demand_model, stan_data) {
+  # Exact fringe and Stackelberg share the ordered partition data and kernel.
+  ordered <- identical(attr(stan_data, "partition_prior", exact = TRUE), "ordered_k")
+  stan_kernel <- paste0(demand_model, if (ordered) "_stackelberg" else "_supply")
+
   if (stan_data$share_basis == 1L && stan_data$likelihood_mode != 3L) {
     if (stan_kernel == "logit_stackelberg" && .uses_balanced_panel_kernel(stan_data)) {
       stan_kernel <- "logit_ordered_panel"

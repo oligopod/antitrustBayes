@@ -715,115 +715,56 @@ bayes_est <- function(prices, quantities, margins,
   grainsize <- sampling$grainsize
   if (backend == "nutpie") .nutpie_sample_options(default_stan, nutpie_options)
 
-  # Prepare Stan data based on demand model
-  if (demand_model == "logit") {
-    stan_data <- prepare_stan_data(
-      prices       = prices,
-      quantities   = quantities,
-      margins      = margins,
-      market       = market,
-      year         = year,
-      group        = group,
-      supply_model = supply_int,
-      use_cutoff   = use_cutoff,
-      market_side  = market_side,
-      use_rho      = use_rho,
-      use_market_resid_scale = use_market_resid_scale,
-      use_alpha_market_pool = use_alpha_market_pool,
-      use_s0_market_year_pool = use_s0_market_year_pool,
-      use_s0_market_pool = use_s0_market_pool,
-      market_s0_parameterization = market_s0_resolution$requested,
-      use_centered_alpha = use_centered_alpha,
-      use_centered_s0_pool = use_centered_s0_pool,
-      use_hmt      = use_hmt,
-      priors       = priors,
-      likelihood_mode = match(likelihood, c("joint", "share", "margin")),
-      loo_cluster = loo_cluster,
-      X_s0         = X_s0,
-      outside_price = outside_price,
-      grainsize    = grainsize,
-      margin_observed = margin_observed,
-      estimate_df  = estimate_df,
-      resid_df_fixed = resid_df_fixed,
-      structure = structure,
-      cutoff_scale = if (identical(structure, "simultaneous") ||
-                         (identical(structure, "stackelberg") &&
-                          identical(partition_prior, "ordered_k"))) NULL else cutoff_scale,
-      partition_prior = partition_prior,
-      k_support = k_support,
-      k_prior = k_prior,
-      k_scope = k_scope,
-      share_likelihood = likelihood_modes$share_likelihood,
-      quality_parameterization = likelihood_modes$quality_parameterization,
-      quality_scale_parameterization = quality_scale_resolution$requested,
-      market_intercept_parameterization = market_intercept_resolution$requested,
-      share_basis = share_basis,
-      share_residual_model = residual_model$effective,
-      margin_likelihood = likelihood_modes$margin_likelihood,
-      quality_scope = quality_scope,
-      price_standardization = price_standardization
-    )
-    stan_kernel <- if (structure == "stackelberg" ||
-                       (exact_structure && structure == "fringe" &&
-                        partition_prior == "ordered_k")) {
-      "logit_stackelberg"
-    } else "logit_supply"
-    price_sd_val <- stan_data$price_sd
-  } else {
-    stan_data <- prepare_ces_stan_data(
-      prices       = prices,
-      quantities   = quantities,
-      margins      = margins,
-      market       = market,
-      year         = year,
-      group        = group,
-      supply_model = supply_int,
-      market_side  = market_side,
-      use_cutoff   = use_cutoff,
-      use_rho      = use_rho,
-      use_hmt      = use_hmt,
-      priors       = priors,
-      likelihood_mode = match(likelihood, c("joint", "share", "margin")),
-      loo_cluster = loo_cluster,
-      X_s0         = X_s0,
-      outside_price = outside_price,
-      grainsize    = grainsize,
-      use_market_resid_scale = use_market_resid_scale,
-      use_alpha_market_pool = use_alpha_market_pool,
-      use_s0_market_year_pool = use_s0_market_year_pool,
-      use_s0_market_pool = use_s0_market_pool,
-      market_s0_parameterization = market_s0_resolution$requested,
-      use_centered_alpha = use_centered_alpha,
-      use_centered_s0_pool = use_centered_s0_pool,
-      margin_observed = margin_observed,
-      estimate_df  = estimate_df,
-      resid_df_fixed = resid_df_fixed,
-      structure = structure,
-      cutoff_scale = if (identical(structure, "simultaneous") ||
-                         (identical(structure, "stackelberg") &&
-                          identical(partition_prior, "ordered_k"))) NULL else cutoff_scale,
-      partition_prior = partition_prior,
-      k_support = k_support,
-      k_prior = k_prior,
-      k_scope = k_scope,
-      share_likelihood = likelihood_modes$share_likelihood,
-      quality_parameterization = likelihood_modes$quality_parameterization,
-      quality_scale_parameterization = quality_scale_resolution$requested,
-      market_intercept_parameterization = market_intercept_resolution$requested,
-      share_basis = share_basis,
-      share_residual_model = residual_model$effective,
-      margin_likelihood = likelihood_modes$margin_likelihood,
-      quality_scope = quality_scope
-    )
-    stan_kernel <- if (structure == "stackelberg" ||
-                       (exact_structure && structure == "fringe" &&
-                        partition_prior == "ordered_k")) {
-      "ces_stackelberg"
-    } else "ces_supply"
-    price_sd_val <- stan_data$log_price_sd
-  }
-
-  stan_kernel <- .resolve_stan_kernel(stan_kernel, stan_data)
+  # The partition prior has already been resolved here. In particular,
+  # use_cutoff = TRUE without an explicit structure retains smooth fringe.
+  stan_data <- .prepare_demand_data(
+    demand_model = demand_model,
+    partition_prior_supplied = TRUE,
+    prices = prices,
+    quantities = quantities,
+    margins = margins,
+    market = market,
+    year = year,
+    group = group,
+    supply_model = supply_int,
+    use_cutoff = use_cutoff,
+    market_side = market_side,
+    use_rho = use_rho,
+    use_market_resid_scale = use_market_resid_scale,
+    use_alpha_market_pool = use_alpha_market_pool,
+    use_s0_market_year_pool = use_s0_market_year_pool,
+    use_s0_market_pool = use_s0_market_pool,
+    market_s0_parameterization = market_s0_resolution$requested,
+    use_centered_alpha = use_centered_alpha,
+    use_centered_s0_pool = use_centered_s0_pool,
+    use_hmt = use_hmt,
+    priors = priors,
+    likelihood_mode = match(likelihood, c("joint", "share", "margin")),
+    loo_cluster = loo_cluster,
+    X_s0 = X_s0,
+    outside_price = outside_price,
+    grainsize = grainsize,
+    margin_observed = margin_observed,
+    estimate_df = estimate_df,
+    resid_df_fixed = resid_df_fixed,
+    structure = structure,
+    cutoff_scale = if (structure == "simultaneous") NULL else cutoff_scale,
+    partition_prior = partition_prior,
+    k_support = k_support,
+    k_prior = k_prior,
+    k_scope = k_scope,
+    share_likelihood = likelihood_modes$share_likelihood,
+    quality_parameterization = likelihood_modes$quality_parameterization,
+    quality_scale_parameterization = quality_scale_resolution$requested,
+    market_intercept_parameterization = market_intercept_resolution$requested,
+    share_basis = share_basis,
+    share_residual_model = residual_model$effective,
+    margin_likelihood = likelihood_modes$margin_likelihood,
+    quality_scope = quality_scope,
+    price_standardization = price_standardization
+  )
+  price_sd_val <- if (demand_model == "logit") stan_data$price_sd else stan_data$log_price_sd
+  stan_kernel <- .resolve_stan_kernel(demand_model, stan_data)
   attr(stan_data, "s0_pooling") <- s0_pooling
   attr(stan_data, "s0_pooling_requested") <- s0_pooling_requested
   attr(stan_data, "s0_pooling_resolved") <- s0_pooling
