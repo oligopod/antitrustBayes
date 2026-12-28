@@ -63,7 +63,7 @@ env:
   TRADE_REPO: "oligopod/trade"
   TRADE_RELEASE_SHA: ${{ inputs.trade_release_sha }}
   TRADE_REQUESTED_REF: ${{ inputs.trade_ref || 'master' }}
-  CMDSTANR_SHA: "55342f4f6c9300f9a47046f107b4db9b5e468aa6"
+  CMDSTANR_SHA: "3f4c102a6091657f4d883dbe1476e67ee5accf85"
   _R_CHECK_FORCE_SUGGESTS_: "false"
   ANTITRUSTBAYES_RUN_STAN_TESTS: "false"
 

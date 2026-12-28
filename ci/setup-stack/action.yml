@@ -30,6 +30,7 @@ runs:
           any::bridgesampling
           any::digest
           any::posterior
+          any::Rcpp
           any::loo
           github::stan-dev/cmdstanr@${{ env.CMDSTANR_SHA }}
           any::testthat

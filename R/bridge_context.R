@@ -307,17 +307,23 @@
     stop("Saved Stan data differ from the data used for fitting; bridge evidence is unavailable.",
          call. = FALSE)
   }
-  data_file <- tempfile("antitrustBayes-bridge-data-", fileext = ".json")
-  tryCatch(cmdstanr::write_stan_json(stan_data, file = data_file),
-           error = function(e) {
-             unlink(data_file)
-             stop("Cannot reconstruct CmdStan bridge data: ",
-                  conditionMessage(e), call. = FALSE)
-           })
-  ## CmdStanR's saved fit still points at its original temporary JSON. Use an
-  ## independent copy so bridge evaluation cannot mutate the user's fit.
+  ## Work on a copy. CmdStanR 1.0 accepts the verified data directly and
+  ## uses the model declarations to serialize singleton arrays correctly.
   samples <- unserialize(serialize(fit@stanfit, NULL))
-  samples$runset$args$data_file <- data_file
+  if ("data" %in% names(formals(samples$init_model_methods))) {
+    samples$init_model_methods(data = stan_data)
+    data_file <- samples$data_file()
+  } else {
+    ## R6 fits serialized by 0.9 carry the older method without a data argument.
+    data_file <- tempfile("antitrustBayes-bridge-data-", fileext = ".json")
+    tryCatch(cmdstanr::write_stan_json(stan_data, file = data_file),
+             error = function(e) {
+               unlink(data_file)
+               stop("Cannot reconstruct CmdStan bridge data: ",
+                    conditionMessage(e), call. = FALSE)
+             })
+    samples$runset$args$data_file <- data_file
+  }
   list(
     samples = samples,
     backend = "cmdstanr",

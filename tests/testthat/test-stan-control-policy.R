@@ -77,3 +77,12 @@ test_that("explicit NULL controls continue to delegate to CmdStan", {
   all <- .capture_sampling_controls(list(control = NULL))
   expect_false(any(c("adapt_delta", "max_treedepth", "metric") %in% names(all)))
 })
+
+test_that("Pathfinder forwards only CmdStanR 1.0 thread controls", {
+  expect_identical(.cmdstan_pathfinder_options(list()), list(threads = 1L))
+  expect_identical(.cmdstan_pathfinder_options(list(num_threads = 3L, seed = 7L)),
+                   list(seed = 7L, threads = 3L))
+  expect_identical(.cmdstan_pathfinder_options(list(threads = 2L)), list(threads = 2L))
+  expect_error(.cmdstan_pathfinder_options(list(threads = 2, num_threads = 3)),
+               "both")
+})

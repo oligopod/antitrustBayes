@@ -262,7 +262,8 @@ An explicitly \code{NULL} control field delegates that field to CmdStan;
 diagnostics do not establish HMC convergence or valid model evidence.}
 
 \item{pathfinder_options}{Named CmdStanR Pathfinder options such as
-\code{num_paths}, \code{draws}, and \code{seed}. Used only with
+\code{num_paths}, \code{draws}, \code{threads} (default 1), and \code{seed}.
+Use \code{threads} or its legacy alias \code{num_threads} only with
 \code{inference = "pathfinder"}.}
 
 \item{margin_observed}{Optional logical vector (length \code{N}, one per

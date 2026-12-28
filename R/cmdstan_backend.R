@@ -114,17 +114,14 @@
   source <- if (is.null(model_spec_version)) .cmdstan_kernel_file(kernel) else
     .cmdstan_kernel_file(kernel, model_spec_version)
   version <- as.character(cmdstanr::cmdstan_version())
+  source_hash <- digest::digest(file = source, algo = "sha256")
   hash <- digest::digest(list(
-    source = digest::digest(file = source, algo = "sha256"),
+    source = source_hash,
     cmdstan = version,
     cmdstan_path = normalizePath(cmdstanr::cmdstan_path(), mustWork = TRUE),
     cmdstanr = as.character(utils::packageVersion("cmdstanr")),
     platform = R.version$platform
   ), algo = "sha256")
-  key <- paste(kernel, hash, sep = "_")
-  if (exists(key, envir = .cmdstan_model_cache, inherits = FALSE)) {
-    return(get(key, envir = .cmdstan_model_cache, inherits = FALSE))
-  }
   base <- getOption("antitrustBayes.cmdstan_cache",
                     tools::R_user_dir("antitrustBayes", which = "cache"))
   cache <- file.path(base, "stan", hash)
@@ -137,29 +134,30 @@
     }
   }
   cached_source <- file.path(cache, paste0(kernel, ".stan"))
-  if (!file.exists(cached_source)) {
+  source_matches <- function() {
+    file.exists(cached_source) &&
+      identical(digest::digest(file = cached_source, algo = "sha256"), source_hash)
+  }
+  if (!source_matches()) {
     ## Rename is atomic, so a concurrent fit never compiles a half-written file.
     staging <- tempfile(paste0(kernel, "_"), tmpdir = cache, fileext = ".stan")
     copied <- suppressWarnings(file.copy(source, staging))
     if (copied) suppressWarnings(file.rename(staging, cached_source))
     unlink(staging)
-    if (!file.exists(cached_source)) {
+    if (!source_matches()) {
       stop("Cannot copy Stan kernel into the CmdStan cache.", call. = FALSE)
     }
   }
-  model_file <- file.path(cache, paste0(kernel, ".model.rds"))
-  model <- if (file.exists(model_file)) tryCatch(readRDS(model_file),
-                                                  error = function(e) NULL) else NULL
-  if (is.null(model) || !inherits(model, "CmdStanModel") ||
-      !file.exists(model$exe_file())) {
-    ## Loading an executable alone loses CmdStanR's C++ source needed for
-    ## unconstrain_draws()/bridge sampling. Preserve the compiled model object.
-    model <- cmdstanr::cmdstan_model(
-      cached_source, force_recompile = TRUE,
-      cpp_options = list(PRECOMPILED_HEADERS = "false", stan_threads = TRUE)
-    )
-    saveRDS(model, model_file)
-  }
+  ## CmdStanR 1.0 owns the disk cache, including the hidden build record.
+  ## Keep live models only while their source, executable and build are current.
+  key <- normalizePath(cached_source, mustWork = TRUE)
+  model <- get0(key, envir = .cmdstan_model_cache, inherits = FALSE)
+  if (!is.null(model) && !isTRUE(getOption("cmdstanr_force_recompile")) &&
+      isTRUE(model$is_current())) return(model)
+  model <- cmdstanr::cmdstan_model(
+    stan_file = cached_source,
+    cpp_options = list(PRECOMPILED_HEADERS = "false", stan_threads = TRUE)
+  )
   assign(key, model, envir = .cmdstan_model_cache)
   model
 }
@@ -209,13 +207,17 @@
 .cmdstan_pathfinder_options <- function(options) {
   allowed <- c("seed", "refresh", "init", "output_dir", "draws",
                "num_paths", "single_path_draws", "psis_resample",
-               "max_lbfgs_iters", "num_threads")
+               "max_lbfgs_iters", "threads", "num_threads")
   unknown <- setdiff(names(options), allowed)
   if (length(unknown)) {
     stop("Unsupported pathfinder_options: ", paste(unknown, collapse = ", "),
          ".", call. = FALSE)
   }
-  if (is.null(options$num_threads)) options$num_threads <- 1L
+  if (!is.null(options$threads) && !is.null(options$num_threads)) {
+    stop("Do not supply both threads and num_threads.", call. = FALSE)
+  }
+  options$threads <- options$threads %||% options$num_threads %||% 1L
+  options$num_threads <- NULL
   options
 }
 
