@@ -26,6 +26,7 @@ runs:
           any::numDeriv
           any::nleqslv
           any::SQUAREM
+          any::Rdpack
           any::bridgesampling
           any::digest
           any::posterior
