@@ -14,10 +14,19 @@
   state$version <- "2.39.0"
   state$path <- file.path(base, "cmdstan")
   dir.create(state$path)
-  compile <- function(file, ...) {
-    state$compiled <- state$compiled + 1L
-    exe <- paste0(file, ".exe"); writeLines("x", exe)
-    structure(list(exe_file = function() exe, file = file), class = "CmdStanModel")
+  state$lookups <- 0L
+  compile <- function(stan_file, cpp_options, force_recompile = NULL) {
+    state$lookups <- state$lookups + 1L
+    exe <- paste0(stan_file, ".exe")
+    record <- file.path(dirname(stan_file), ".build.json")
+    current <- function() file.exists(exe) && file.exists(record)
+    if (!current() || isTRUE(force_recompile)) {
+      state$compiled <- state$compiled + 1L
+      writeLines("x", exe)
+      writeLines("x", record)
+    }
+    structure(list(exe_file = function() exe, is_current = current,
+                   file = stan_file), class = "CmdStanModel")
   }
   testthat::local_mocked_bindings(
     cmdstan_model = compile,
@@ -40,12 +49,13 @@ test_that("a competitor having already created the cache directory and source is
   first <- antitrustBayes:::.cmdstan_model_for_kernel("ces_supply")
   cache <- .cache_dir_for(ctx$base)
   expect_true(file.exists(file.path(cache, "ces_supply.stan")))
-  ## A second process in a fresh R session finds directory, source and model.rds
-  ## present; it must reuse them rather than fail on "already exists".
+  ## A fresh session must consult CmdStanR and reuse the executable.
+  expect_false(file.exists(file.path(cache, "ces_supply.model.rds")))
   rm(list = ls(antitrustBayes:::.cmdstan_model_cache, all.names = TRUE),
      envir = antitrustBayes:::.cmdstan_model_cache)
   second <- antitrustBayes:::.cmdstan_model_for_kernel("ces_supply")
   expect_s3_class(second, "CmdStanModel")
+  expect_identical(ctx$state$lookups, 2L)
   expect_identical(ctx$state$compiled, 1L)
 })
 
@@ -73,15 +83,16 @@ test_that("the disk cache separates CmdStan versions and resolved paths", {
   expect_identical(ctx$state$compiled, 3L)
 })
 
-test_that("a pre-existing directory without a model compiles once and leaves no staging files", {
+test_that("a stale in-memory build is refreshed and damaged source is repaired", {
   ctx <- .cache_race_context()
   antitrustBayes:::.cmdstan_model_for_kernel("ces_supply")
   cache <- .cache_dir_for(ctx$base)
-  ## Simulate the competitor that created the directory and source but has not
-  ## finished compiling: remove the model object only.
-  unlink(list.files(cache, pattern = "model\\.rds$", full.names = TRUE))
-  rm(list = ls(antitrustBayes:::.cmdstan_model_cache, all.names = TRUE),
-     envir = antitrustBayes:::.cmdstan_model_cache)
+  antitrustBayes:::.cmdstan_model_for_kernel("ces_supply")
+  expect_identical(ctx$state$lookups, 1L)
+  unlink(file.path(cache, ".build.json"))
+  antitrustBayes:::.cmdstan_model_for_kernel("ces_supply")
+  expect_identical(ctx$state$compiled, 2L)
+  writeLines("wrong kernel", file.path(cache, "ces_supply.stan"))
   model <- antitrustBayes:::.cmdstan_model_for_kernel("ces_supply")
   expect_s3_class(model, "CmdStanModel")
   expect_identical(ctx$state$compiled, 2L)

@@ -54,3 +54,42 @@ testthat::test_that("LOO log-likelihood extraction preserves chain and unit axes
     "noncontiguous unit indices"
   )
 })
+
+test_that("CmdStanR restores verified data on a copy using the public model method", {
+  native <- new.env(parent = emptyenv())
+  native$data_file <- function() character()
+  native$init_model_methods <- local({
+    target <- native
+    function(data) target$received <- data
+  })
+  class(native) <- c("CmdStanMCMC", "CmdStanFit")
+  data <- list(N = 2L, y = c(1, 2))
+  fit <- methods::new("BayesLogit", stanfit = native, stan_data = c(data, list(extra = 1)),
+    metadata = list(stan_data_fields = names(data),
+                    stan_data_hash = digest::digest(data, algo = "sha256")))
+  context <- .bayes_bridge_restore_context(fit, list(kernel = "logit_supply"))
+  on.exit(context$cleanup())
+  expect_identical(context$samples$received, data)
+  expect_null(native$received)
+  fit@stan_data$N <- 3L
+  expect_error(.bayes_bridge_restore_context(fit, list()), "differ")
+})
+
+test_that("a serialized CmdStanR 0.9 fit keeps its original data path", {
+  native <- new.env(parent = emptyenv())
+  native$init_model_methods <- function(seed = 1, verbose = FALSE) NULL
+  original <- withr::local_tempfile()
+  writeLines("original", original)
+  native$runset <- list(args = list(data_file = original))
+  class(native) <- c("CmdStanMCMC", "CmdStanFit")
+  fit <- methods::new("BayesLogit", stanfit = native, stan_data = list(N = 2L),
+                      metadata = list(stan_data_fields = "N"))
+  context <- .bayes_bridge_restore_context(fit, list(kernel = "logit_supply"))
+  restored <- context$samples$runset$args$data_file
+  expect_false(identical(restored, original))
+  expect_true(file.exists(restored))
+  context$cleanup()
+  expect_false(file.exists(restored))
+  expect_identical(native$runset$args$data_file, original)
+  expect_identical(readLines(original), "original")
+})

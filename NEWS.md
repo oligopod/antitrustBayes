@@ -1,3 +1,8 @@
+# antitrustBayes 0.3.0.9007
+
+- Require CmdStanR 1.0.0 and use its build checks and saved-fit data interface.
+- Accept Pathfinder `threads` and retain `num_threads` as an alias.
+
 # antitrustBayes 0.3.0.9006
 
 - Use `pre` to choose the state before or after a counterfactual in posterior price, elasticity and diversion reports. The default remains `TRUE`.

@@ -43,7 +43,12 @@ source("https://raw.githubusercontent.com/oligopod/ioverse/main/tools/install_io
 install_ioverse("antitrustBayes")
 ```
 
-CmdStanR is required even for supplied draws. See [DESCRIPTION](DESCRIPTION) for dependency minima.
+CmdStanR 1.0.0 or later is required even for supplied draws. When upgrading
+an existing installation, update CmdStanR first in a fresh R session.
+
+```r
+install.packages("cmdstanr", repos = c("https://stan-dev.r-universe.dev", getOption("repos")))
+```
 
 The example below needs neither a CmdStan executable nor a C++ toolchain.
 The installer can omit local guides. To install the guides as well, make
@@ -141,8 +146,10 @@ conditions the policy baseline on observed shares. Changing the likelihood
 requires a new fit and new evidence. Changing the baseline alone can reuse
 a compatible fit and its `posterior_policy_draws()` plan.
 
-Estimation with the default CmdStanR backend needs CmdStan and a C++
-toolchain. Follow the [CmdStanR setup instructions](https://mc-stan.org/cmdstanr/),
+Estimation with the default CmdStanR backend needs CmdStan 2.37.0 or later
+and a C++ toolchain. Install `Rcpp` for bridge sampling. The first fit after
+upgrading builds a fresh executable. Keep its hidden `.cmdstanr.json` build
+record alongside it for reuse. Follow the [CmdStanR setup instructions](https://mc-stan.org/cmdstanr/),
 then run the setup once.
 
 ```r
