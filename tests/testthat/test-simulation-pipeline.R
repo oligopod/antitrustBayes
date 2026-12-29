@@ -44,6 +44,22 @@ test_that("fixed policies keep posterior rows, roles and terminal arrays across 
   }
 })
 
+test_that("a simulation seed fixes native role realizations across demand anchors", {
+  fit <- .pipeline_fit("stackelberg")
+  run <- function(anchor, ...) simulate(
+    fit, c("a", "a", "c"), n_draws = 3L, mc.cores = 1L,
+    demand_anchoring = anchor, ...)
+
+  for (anchor in c("observed", "latent_quality")) {
+    expected <- withr::with_seed(42L, run(anchor))
+    seeded <- withr::with_seed(123L, run(anchor, seed = 42L))
+    expect_identical(seeded@n_valid, c(unit_1 = 3L))
+    expect_identical(seeded@metadata$draw_indices, expected@metadata$draw_indices)
+    expect_identical(seeded@metadata$k_cache, expected@metadata$k_cache)
+    expect_equal(seeded@price_post, expected@price_post)
+  }
+})
+
 test_that("partial and reordered ownership merge the intended products on every route", {
   for (structure in c("simultaneous", "stackelberg", "fringe")) {
     fit <- .pipeline_fit(structure)

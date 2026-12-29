@@ -1,7 +1,5 @@
 ## Fit-level draw plans and demand replacement for latent-quality simulation.
-## The observed-share route remains in simulate.R; these helpers are called
-## only when demand_anchoring = "latent_quality" (or an explicit draw plan is
-## supplied).
+## The observed-share route in simulate.R also uses the RNG helpers below.
 
 .lq_or <- function(x, y) if (is.null(x) || !length(x)) y else x[[1L]]
 
@@ -20,8 +18,8 @@
 
 .lq_validate_seed <- function(seed) {
   if (!is.null(seed) && (length(seed) != 1L || !is.numeric(seed) ||
-      !is.finite(seed) || seed != as.integer(seed) || seed < 0 ||
-      seed > .Machine$integer.max)) {
+      !is.finite(seed) || seed < 0 || seed > .Machine$integer.max ||
+      seed != as.integer(seed))) {
     stop("'seed' must be a nonnegative integer.", call. = FALSE)
   }
   if (is.null(seed)) NULL else as.integer(seed)

@@ -75,6 +75,10 @@
 #' @param mc.cores Number of parallel fork workers. The default is the number
 #'   of detected cores capped at four; Windows always uses one.
 #' @param ... Additional arguments passed to \code{antitrust::simulate()}.
+#' @param seed Optional nonnegative integer seed for posterior draw selection
+#'   and any quality or role realizations generated during simulation. An
+#'   explicit seed leaves the caller's random-number state unchanged. A supplied
+#'   \code{draw_plan} already fixes these realizations.
 #'
 #' @return A \code{BayesSim} containing one \pkg{antitrust} result (or
 #'   \code{CounterfactualPath}) per selected draw and simulation unit.
@@ -575,22 +579,25 @@ setMethod(
            role_offset = 0L, leadersPost = NULL, corePost = NULL,
            demand_anchoring = NULL,
            draw_plan = NULL, price_domain = NULL,
-           allow_experimental = FALSE, ...) {
+           allow_experimental = FALSE, ..., seed = NULL) {
     native_structure <- .native_ordered_structure(object)
     if (missing(ownerPost) && is.null(native_structure)) {
       stop("'ownerPost' must be supplied for simulate().")
     }
-    .simulate_bayes_fit(
-      object = object, ownerPost = ownerPost, n_draws = n_draws,
-      mcDelta = mcDelta, subset = subset, insideSize = insideSize,
-      priceOutside = priceOutside, labels = labels, market = market,
-      year = year, mc.cores = mc.cores, role_mapping = role_mapping,
-      fixed_k = fixed_k, role_offset = role_offset, leadersPost = leadersPost,
-      corePost = corePost, demand_anchoring = demand_anchoring,
-      draw_plan = draw_plan, price_domain = price_domain,
-      allow_experimental = allow_experimental,
-      ..., .call = match.call()
-    )
+    call <- match.call()
+    .lq_with_seed(.lq_validate_seed(seed), function() {
+      .simulate_bayes_fit(
+        object = object, ownerPost = ownerPost, n_draws = n_draws,
+        mcDelta = mcDelta, subset = subset, insideSize = insideSize,
+        priceOutside = priceOutside, labels = labels, market = market,
+        year = year, mc.cores = mc.cores, role_mapping = role_mapping,
+        fixed_k = fixed_k, role_offset = role_offset, leadersPost = leadersPost,
+        corePost = corePost, demand_anchoring = demand_anchoring,
+        draw_plan = draw_plan, price_domain = price_domain,
+        allow_experimental = allow_experimental,
+        ..., .call = call
+      )
+    })
   }
 )
 
@@ -606,7 +613,7 @@ bayes_sim <- function(fit, ownerPost = NULL, n_draws = NULL, mcDelta = NULL,
                       corePost = NULL,
                       demand_anchoring = NULL,
                       draw_plan = NULL, price_domain = NULL,
-                      allow_experimental = FALSE, ...) {
+                      allow_experimental = FALSE, ..., seed = NULL) {
   native_structure <- .native_ordered_structure(fit)
   if (missing(ownerPost) && is.null(native_structure)) {
     stop("'ownerPost' must be supplied for bayes_sim().")
@@ -620,7 +627,7 @@ bayes_sim <- function(fit, ownerPost = NULL, n_draws = NULL, mcDelta = NULL,
     role_offset = role_offset, leadersPost = leadersPost,
     corePost = corePost, demand_anchoring = demand_anchoring,
     draw_plan = draw_plan, price_domain = price_domain,
-    allow_experimental = allow_experimental, ...
+    allow_experimental = allow_experimental, ..., seed = seed
   )
   result@call <- match.call()
   result

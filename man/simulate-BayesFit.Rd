@@ -27,7 +27,8 @@
   draw_plan = NULL,
   price_domain = NULL,
   allow_experimental = FALSE,
-  ...
+  ...,
+  seed = NULL
 )
 
 bayes_sim(
@@ -51,7 +52,8 @@ bayes_sim(
   draw_plan = NULL,
   price_domain = NULL,
   allow_experimental = FALSE,
-  ...
+  ...,
+  seed = NULL
 )
 }
 \arguments{
@@ -140,6 +142,11 @@ Output markets and CES use the positive domain. Use level changes for zero basel
 for policy simulation.}
 
 \item{...}{Additional arguments passed to \code{antitrust::simulate()}.}
+
+\item{seed}{Optional nonnegative integer seed for posterior draw selection
+and any quality or role realizations generated during simulation. An
+explicit seed leaves the caller's random-number state unchanged. A supplied
+\code{draw_plan} already fixes these realizations.}
 }
 \value{
 A \code{BayesSim} containing one \pkg{antitrust} result (or

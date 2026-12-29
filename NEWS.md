@@ -1,5 +1,6 @@
 # antitrustBayes 0.3.0.9009
 
+- Handle `seed` in Bayesian counterfactuals so it controls posterior simulation without reaching the structural solver or changing the caller's random-number state.
 - Check the required anchors and likelihood substitutions when generating panel and sparse Stan kernels.
 - Preserve undefined relative price changes as missing values at a zero baseline rate in `bayes_avg()`.
 - Warn when Nutpie reports divergent transitions after warmup and give a lower bound when some divergence flags are unavailable.
