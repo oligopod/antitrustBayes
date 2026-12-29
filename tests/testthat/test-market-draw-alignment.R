@@ -126,7 +126,14 @@ test_that("legacy fits require an unambiguous stored posterior map", {
   fit@metadata$market_year_idx <- attr(fit@stan_data, "market_year_idx") <- NULL
   expect_identical(.estimated_simulation_units(fit, NULL, c(2, 10))$info, expected)
   attr(fit@stan_data, "mky_levels") <- NULL
-  expect_error(.estimated_simulation_units(fit, NULL, c(2, 10)),
+  expect_identical(.estimated_simulation_units(fit, NULL, c(2, 10))$info, expected)
+  malformed <- fit
+  malformed@stan_data$mky_to_market[] <- 1L
+  expect_error(.estimated_simulation_units(malformed, NULL, c(2, 10)),
+               "unambiguous fitted market-year map")
+  missing_year <- fit
+  missing_year@stan_data$mky_to_year <- NULL
+  expect_error(.estimated_simulation_units(missing_year, NULL, c(2, 10)),
                "unambiguous fitted market-year map")
   attr(fit@stan_data, "market_levels") <- NULL
   expect_error(.estimated_simulation_units(fit, NULL, c(2, 10)),

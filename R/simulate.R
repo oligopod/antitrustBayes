@@ -193,6 +193,12 @@ NULL
     # Older fits can retain the encoded cell levels and original year
     # levels, even when no observation-level cell index is available.
     cell_levels <- attr(stan, "mky_levels", exact = TRUE)
+    cell_market <- stan[["mky_to_market"]]
+    cell_year <- stan[["mky_to_year"]]
+    if (is.null(cell_levels) && length(cell_market) &&
+        length(cell_market) == length(cell_year)) {
+      cell_levels <- paste(cell_market, cell_year, sep = "_")
+    }
     if (!is.null(cell_levels) && !is.null(year)) {
       cell <- match(paste(market, year, sep = "_"), cell_levels)
     }
