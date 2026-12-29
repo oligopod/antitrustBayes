@@ -213,6 +213,29 @@ test_that("multi-step paths remain stored while downstream methods terminalize",
   expect_silent(invisible(capture.output(summary(result))))
 })
 
+test_that("a simulation seed selects the same draws without changing the caller's RNG", {
+  fx <- simulation_fixture(alpha = 1.5, n_draws = 6L)
+  cf <- antitrust::counterfactual(ownership = fx$ownerPost)
+  cf <- antitrust::add_step(cf, costs = rep(-0.01, fx$market$n_prod))
+  expected_draws <- withr::with_seed(42L, sample.int(6L, 3L))
+  withr::local_seed(123L)
+  caller_seed <- .Random.seed
+
+  direct <- simulate(fx$fit, cf, n_draws = 3L, mc.cores = 1L, seed = 42L)
+  wrapped <- bayes_sim(fx$fit, cf, n_draws = 3L, mc.cores = 1L, seed = 42L)
+
+  expect_true(all(simulation_diagnostics(direct)$draws$success))
+  expect_identical(direct@metadata$draw_indices, expected_draws)
+  expect_identical(wrapped@metadata$draw_indices, expected_draws)
+  expect_equal(wrapped@price_post, direct@price_post)
+  expect_identical(.Random.seed, caller_seed)
+  expect_error(simulate(fx$fit, cf, seed = -1L), "'seed' must be a nonnegative integer")
+  expect_warning(expect_error(
+    simulate(fx$fit, cf, seed = .Machine$integer.max + 1),
+    "'seed' must be a nonnegative integer"
+  ), NA)
+})
+
 test_that("antitrust's Counterfactual grammar is not copied into this namespace", {
   exports <- getNamespaceExports("antitrustBayes")
   expect_false(any(c(

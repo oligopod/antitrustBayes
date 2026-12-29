@@ -250,21 +250,18 @@
     shares_pre[i, ] <- values[[i]]$shares_pre
     shares_post[i, ] <- values[[i]]$shares_post
   }
-  relative_change <- price_post / price_pre - 1
-  undefined_relative_change <- is.finite(price_pre) & price_pre == 0 &
-    is.finite(price_post)
-  relative_change[undefined_relative_change] <- NA_real_
+  relative_change <- .relative_price_change(price_pre, price_post)
   list(
     results = results,
     failures = failures, failure_details = failure_details,
-    undefined_relative_change = undefined_relative_change,
+    undefined_relative_change = relative_change$undefined,
     signed_relative_change = is.finite(price_pre) & price_pre < 0 &
       is.finite(price_post),
     labels = reference_labels,
     lineups = reference_lineups %||% lineups[c("pre", "post")],
     price_pre = price_pre,
     price_post = price_post,
-    price_change = relative_change,
+    price_change = relative_change$value,
     shares_pre = shares_pre,
     shares_post = shares_post,
     latent_diagnostics = lapply(values, function(x) {

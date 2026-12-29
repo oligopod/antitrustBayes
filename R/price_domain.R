@@ -85,3 +85,10 @@
   }
   invisible(result)
 }
+
+.relative_price_change <- function(price_pre, price_post) {
+  undefined <- is.finite(price_pre) & price_pre == 0 & is.finite(price_post)
+  value <- price_post / price_pre - 1
+  value[undefined] <- NA_real_
+  list(value = value, undefined = undefined)
+}

@@ -1,3 +1,10 @@
+# antitrustBayes 0.3.0.9009
+
+- Handle `seed` in Bayesian counterfactuals so it controls posterior simulation without reaching the structural solver and restores the caller's `.Random.seed` on return.
+- Check the required anchors and likelihood substitutions when generating panel and sparse Stan kernels.
+- Preserve undefined relative price changes as missing values at a zero baseline rate in `bayes_avg()`.
+- Warn when Nutpie reports divergent transitions after warmup and give a lower bound when some divergence flags are unavailable.
+
 # antitrustBayes 0.3.0.9008
 
 - Use the fitted market and market-year indices for counterfactuals, role draws and ordered role summaries, including numeric IDs and factors with custom levels. Rebuild saved role draw plans if their original indices differ from the fitted indices.

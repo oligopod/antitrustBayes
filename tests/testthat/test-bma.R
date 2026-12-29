@@ -54,6 +54,32 @@ test_that("bayes_avg preserves zero model weights", {
   expect_equal(result@n_draws, 5L)
 })
 
+test_that("bayes_avg preserves undefined price changes from zero baseline rates", {
+  market <- bayes_market(prices = c(0, .1, .3), quantities = c(45, 35, 20),
+    margins = rep(.4, 3), group = letters[1:3], outside_price = 1,
+    market_side = "input", insideSize = 100, labels = letters[1:3])
+  sims <- lapply(c(.8, 1), function(alpha) {
+    fit <- bayes_specify(bayes_params(alpha = alpha, s0 = .1, supply_model = 4L),
+                        market)
+    simulate(fit, c("a", "a", "c"), mc.cores = 1L, price_domain = "real",
+             demand_anchoring = "observed")
+  })
+  for (sim in sims) {
+    expect_equal(unname(sim@n_valid), 1L)
+    expect_equal(unname(sim@price_pre$unit_1[, "a"]), 0)
+    expect_lt(unname(sim@price_post$unit_1[, "a"]), 0)
+    expect_identical(unname(sim@price_change$unit_1[, "a"]), NA_real_)
+  }
+  pooled <- bayes_avg(sims, c(.5, .5), n_draws = 2L)
+  before <- pooled@price_pre$unit_1
+  after <- pooled@price_post$unit_1
+  change <- pooled@price_change$unit_1
+  expect_equal(unname(pooled@n_valid), 2L)
+  expect_identical(unname(change[, "a"]), rep(NA_real_, 2L))
+  expect_equal(change[, c("b", "c")],
+               ((after - before) / before)[, c("b", "c")])
+})
+
 test_that("BMA preserves weights and exposes joint source attrition", {
   a <- make_test_sim("a")
   a@sims$m1[2] <- list(NULL)

@@ -310,6 +310,17 @@
     warmup_diagnostics = attr(draws, "warmup_diagnostics", exact = TRUE),
     metadata = metadata), class = "NutpieFit")
   .nutpie_assert_fit(fit, "hmc", options$num_chains)
+  if ("divergent__" %in% dimnames(diagnostics)[[3L]]) {
+    flags <- diagnostics[, , "divergent__"]
+    divergences <- sum(flags == 1, na.rm = TRUE)
+    if (divergences > 0L) {
+      lower_bound <- if (all(flags %in% c(0, 1))) "" else "at least "
+      warning("Nutpie reported ", lower_bound, divergences, " ",
+              ngettext(divergences, "divergent transition", "divergent transitions"),
+              " after warmup. Inspect posterior_diagnostics() for available diagnostics.",
+              call. = FALSE)
+    }
+  }
   fit
 }
 
