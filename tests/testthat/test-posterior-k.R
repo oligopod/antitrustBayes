@@ -47,6 +47,21 @@ test_that("posterior_k aggregates exact Stan components by mapped market", {
   expect_equal(attr(got, "summary")$market, c("m2", "m1"))
   expect_equal(attr(got, "metadata")$mapping$component_k,
                stan_data$partition_component_k)
+
+  # Fitted observation codes retain a West/East factor ordering even
+  # though only character labels survived in the saved data frame.
+  fit@data$market <- c("west", "east")
+  fit@stan_data$market <- c(1L, 2L)
+  attr(fit@stan_data, "market_levels") <- NULL
+  recovered <- posterior_k(fit, draws = draws)
+  expect_identical(recovered$market, c("east", "east", "west", "west"))
+  expect_equal(recovered$posterior, got$posterior)
+
+  attr(fit@stan_data, "market_levels") <- c("east", "west")
+  expect_error(posterior_k(fit, draws = draws), "labels disagree")
+  attr(fit@stan_data, "market_levels") <- NULL
+  fit@stan_data$market <- NULL
+  expect_error(posterior_k(fit, draws = draws), "unambiguous fitted market labels")
 })
 
 test_that("posterior_k distinguishes fringe core states and specified priors", {

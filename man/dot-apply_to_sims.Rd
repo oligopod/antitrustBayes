@@ -2,22 +2,31 @@
 % Please edit documentation in R/methods.R
 \name{.apply_to_sims}
 \alias{.apply_to_sims}
-\title{Apply an antitrust method across valid posterior draws}
+\title{Apply a structural method at every requested posterior position}
 \usage{
-.apply_to_sims(object, fn, market = NULL)
+.apply_to_sims(
+  object,
+  fn,
+  market = NULL,
+  type = c("matrix", "numeric", "logical"),
+  pre = TRUE
+)
 }
 \arguments{
 \item{object}{A \code{BayesSim} object.}
 
-\item{fn}{A function taking a single antitrust sim object and returning
-a numeric result (vector, matrix, or scalar).}
+\item{fn}{The structural method to evaluate.}
 
-\item{market}{Which market(s) to compute for. Default \code{NULL} (all).}
+\item{market}{Market IDs to compute. Default \code{NULL} selects all.}
+
+\item{type}{Shape of the required method result.}
+
+\item{pre}{Which lineup is used for matrix results.}
 }
 \value{
-A list (one per market) of lists of per-draw results.
+One record per market with aligned values and failure diagnostics.
 }
 \description{
-Apply an antitrust method across valid posterior draws
+Apply a structural method at every requested posterior position
 }
 \keyword{internal}

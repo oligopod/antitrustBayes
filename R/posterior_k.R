@@ -169,19 +169,38 @@
          "multiple units for at least one market.", call. = FALSE)
   }
   market_levels <- attr(stan_data, "market_levels", exact = TRUE)
-  if (is.null(market_levels) && !is.null(fit_data) && "market" %in% names(fit_data)) {
-    market_levels <- levels(as.factor(fit_data$market))
-  }
-  if (!is.null(market_levels) &&
-      any(unit_market > length(market_levels))) {
+  if (!is.null(market_levels) && (anyNA(market_levels) ||
+      anyDuplicated(market_levels) || any(unit_market > length(market_levels)))) {
     stop("Stan partition unit market indices exceed the fitted market map.",
          call. = FALSE)
   }
-  market <- if (is.null(market_levels)) {
-    as.character(unit_market)
-  } else {
-    as.character(market_levels[unit_market])
+  market <- if (!is.null(market_levels)) as.character(market_levels[unit_market])
+  observed_market <- as.character(fit_data[["market"]])
+  observation_index <- stan_data[["market"]]
+  if (length(observed_market) && !is.null(observation_index) &&
+      (is.null(market) || length(observation_index) == length(observed_market))) {
+    if (!is.numeric(observation_index) || length(observation_index) != length(observed_market) ||
+        anyNA(observed_market) || !setequal(observation_index, unit_market)) {
+      stop("Exact ordered-k fit has a malformed observation market map.", call. = FALSE)
+    }
+    mapping <- unique(data.frame(index = as.integer(observation_index), market = observed_market))
+    if (nrow(mapping) != n_unit || anyDuplicated(mapping$market)) {
+      stop("Exact ordered-k fit has a malformed observation market map.", call. = FALSE)
+    }
+    inferred <- mapping$market[match(unit_market, mapping$index)]
+    if (!is.null(market) && !identical(market, inferred)) {
+      stop("Exact ordered-k fit market labels disagree with its observation map.",
+           call. = FALSE)
+    }
+    market <- inferred
+  } else if (is.null(market) && length(observed_market)) {
+    market <- unique(observed_market)
+    if (length(market) != 1L || anyNA(market) || n_unit != 1L) {
+      stop("Exact ordered-k fit has no unambiguous fitted market labels.",
+           call. = FALSE)
+    }
   }
+  market <- market %||% as.character(unit_market)
   list(
     n_unit = n_unit, k = k, component_unit = component_unit,
     component_indices = component_indices, unit_market = unit_market,

@@ -331,19 +331,8 @@
   }
   tau <- .posterior_quality_vector(tau_value, n_draw, tau_name)
   sigma <- .posterior_quality_vector(draws$sigma_share, n_draw, "sigma_share")
-  n_market <- as.integer(stan_data$N_market %||%
-    if (!is.null(stan_data$market)) max(as.integer(stan_data$market)) else 1L)
-  market_labels <- attr(stan_data, "market_levels", exact = TRUE) %||%
-    fit@metadata$market_levels %||% if ("market" %in% names(fit@data)) {
-      unique(as.character(fit@data$market))
-    } else {
-      as.character(seq_len(n_market))
-    }
-  market_labels <- as.character(market_labels)
-  if (length(market_labels) != n_market || anyNA(market_labels) ||
-      any(!nzchar(market_labels)) || anyDuplicated(market_labels)) {
-    stop("Collapsed quality fit has malformed market labels.", call. = FALSE)
-  }
+  market <- .quality_market_observation_index(stan_data, incidence, n_obs)
+  n_market <- as.integer(stan_data[["N_market"]] %||% max(1L, market))
   mu_b_market <- sigma_b_market <- sigma_share_market <- sigma_margin_market <- NULL
   if (intercept_collapsed) {
     mu_b_market <- .posterior_quality_vector(
@@ -394,27 +383,12 @@
     if (n_quality != n_group || !identical(quality, group))
       stop("Global quality incidence disagrees with the economic group map.", call. = FALSE)
   }
-  market <- if (!is.null(stan_data$market)) {
-    as.integer(stan_data$market)
-  } else {
-    ## Legacy objects may carry only the market CSR ordering.  Rebuild the
-    ## observation labels from each contiguous CSR segment; the inverse
-    ## permutation alone is not a market identifier.
-    out <- integer(n_obs)
-    for (m in seq_along(incidence$market_obs_n)) {
-      n_m <- as.integer(incidence$market_obs_n[[m]])
-      if (!n_m) next
-      first <- as.integer(incidence$market_obs_start[[m]])
-      last <- first + n_m - 1L
-      out[incidence$market_obs_order[first:last]] <- m
-    }
-    out
-  }
   if (length(market) != n_obs || anyNA(market) ||
       any(market < 1L | market > n_market)) {
     stop("Collapsed quality fit has malformed market observation indices.",
          call. = FALSE)
   }
+  market_labels <- .fitted_market_labels(fit, market, n_market)
   margin_scale_active <- (intercept_collapsed || relative) &&
     isTRUE(stan_data$use_market_resid_scale == 1L) &&
     isTRUE(stan_data$use_rho == 1L) &&
@@ -514,9 +488,7 @@
   }
   calculate <- function() {
     out <- matrix(NA_integer_, nrow = length(draw_indices), ncol = n_market,
-                  dimnames = list(as.character(draw_indices),
-                                  as.character(attr(d, "market_levels", exact = TRUE) %||%
-                                    seq_len(n_market))))
+                  dimnames = list(as.character(draw_indices), parsed$market_labels))
     for (rr in seq_along(draw_indices)) {
       draw <- as.integer(draw_indices[[rr]])
       cached <- get_cached(draw)

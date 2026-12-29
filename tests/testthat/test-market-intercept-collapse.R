@@ -317,6 +317,57 @@ test_that("policy plans bind reconstructed intercepts and reuse their state in s
   expect_equal(score, as.numeric(expected), tolerance = 1e-12)
 })
 
+test_that("legacy intercept plans label their columns with fitted observation codes", {
+  market <- rep(c("east", "west"), each = 4L)
+  prepared <- .mic_fixture(overrides = list(
+    market = factor(market, levels = c("west", "east")),
+    market_intercept_parameterization = "collapsed",
+    margin_observed = rep(FALSE, 8L), use_rho = FALSE
+  ))
+  fit <- .mic_fit(prepared)
+  fit@data$market <- market
+  draws <- list(
+    a_market = rbind(c(.8, .9), c(.85, .95)),
+    s0_prob = rbind(c(.20, .22, .24, .26), c(.21, .23, .25, .27)),
+    share_mean_integrated = rbind(seq(-1.2, -.7, length.out = 8L),
+                                  seq(-.9, -.3, length.out = 8L)),
+    sigma_b_strat = c(.45, .50), sigma_share = c(.22, .24),
+    mu_b_market_vec = c(.10, -.08), sigma_b_market_vec = c(.35, .38)
+  )
+  build_plan <- function(x) .mic_ns(".lq_make_policy_plan")(
+    x, draws, n_draws = 2L, seed = 19L
+  )
+  full <- build_plan(fit)
+  expect_identical(full$market_labels, c("west", "east"))
+  fit@metadata$market_levels <- attr(fit@stan_data, "market_levels") <- NULL
+  restored <- build_plan(fit)
+  expect_identical(restored$market_labels, full$market_labels)
+  expect_identical(restored$market_intercept_draws, full$market_intercept_draws)
+  expect_identical(restored$metadata$market_labels, full$market_labels)
+  expect_silent(.mic_ns(".lq_validate_plan")(fit, restored, draws = draws))
+
+  mislabeled <- restored
+  mislabeled$market_labels <- mislabeled$metadata$market_labels <- rev(restored$market_labels)
+  colnames(mislabeled$market_intercept_draws) <- mislabeled$market_labels
+  mislabeled$fit_signature$latent_state_fingerprint <-
+    .mic_ns(".lq_plan_state_fingerprint")(mislabeled)
+  expect_error(.mic_ns(".lq_validate_plan")(fit, mislabeled, draws = draws),
+               "reconstructed market-intercept draws or labels")
+
+  recovered <- posterior_quality(fit, draws = draws, seed = 20L)
+  expect_identical(recovered$market_intercept_labels, c("west", "east"))
+  expect_identical(colnames(recovered$market_intercept_conditional_means), c("west", "east"))
+
+  conflicting <- fit
+  conflicting@metadata$market_levels <- c("east", "west")
+  expect_error(build_plan(conflicting), "market labels disagree")
+
+  attr(fit@stan_data, "quality_incidence") <- NULL
+  rebuilt <- posterior_quality(fit, draws = draws, seed = 20L)
+  expect_identical(rebuilt$market_intercept_draws, recovered$market_intercept_draws)
+  expect_identical(rebuilt$summary$market, recovered$summary$market)
+})
+
 test_that("exact-k joint quality and intercept recovery share sampled market states", {
   fixture <- .mic_exact_k_quality_fixture()
   fit <- fixture$fit

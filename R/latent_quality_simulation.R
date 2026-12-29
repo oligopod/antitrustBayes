@@ -88,21 +88,6 @@
   stop("Unable to resolve the fitted quality parameterization.", call. = FALSE)
 }
 
-.lq_market_labels <- function(fit) {
-  if (methods::is(fit, "BayesSpecifiedFit")) return(character())
-  labels <- attr(fit@stan_data, "market_levels", exact = TRUE) %||%
-    fit@metadata$market_levels %||%
-    if ("market" %in% names(fit@data))
-      sort(unique(as.character(fit@data$market))) else character()
-  labels <- as.character(labels)
-  n_market <- as.integer(fit@stan_data$N_market %||% length(labels))
-  if (length(labels) != n_market || !length(labels) || anyNA(labels) ||
-      any(!nzchar(labels)) || anyDuplicated(labels)) {
-    stop("The fitted market-level map is malformed.", call. = FALSE)
-  }
-  labels
-}
-
 .lq_draw_count <- function(fit, draws = NULL) {
   if (methods::is(fit, "BayesSpecifiedFit")) return(as.integer(fit@params$n_draws))
   if (is.null(draws)) draws <- .posterior_extract(fit, "simulation")
@@ -455,6 +440,8 @@
     "outside_share_draws", "share_residual_model")
   if (identical(plan$share_basis, "relative"))
     keys <- c(keys, "share_basis", "derived_market_year_intercept_draws", "market_year_labels")
+  if (!is.null(plan$roles_use_fitted_market_map))
+    keys <- c(keys, "roles_use_fitted_market_map")
   digest::digest(plan[keys], algo = "xxhash64", serialize = TRUE)
 }
 
@@ -512,6 +499,8 @@
       role_offset = role_args$role_offset, exact_k = !is.null(k_cache)
     )
   ), class = c("bayes_policy_draw_plan", "list"))
+  if (!is.null(k_cache) && !methods::is(fit, "BayesSpecifiedFit"))
+    plan$roles_use_fitted_market_map <- TRUE
   if (.posterior_demand_shock_model(fit)) {
     shock_seed <- if (is.null(seed)) NULL else
       as.integer((as.double(seed) + 4) %% .Machine$integer.max)
@@ -629,6 +618,19 @@ posterior_policy_draws <- function(fit, n_draws = NULL, seed = NULL,
     stop("'draw_plan' latent states or selected posterior rows were changed; ",
          "rebuild it with posterior_policy_draws().", call. = FALSE)
   }
+  if (!is.null(plan$k_cache) && !methods::is(fit, "BayesSpecifiedFit") &&
+      !isTRUE(plan$roles_use_fitted_market_map)) {
+    # Older role caches are reusable only if they selected the same fitted
+    # markets and cells under the previous factor encoding.
+    maps <- .fitted_observation_maps(fit)
+    market <- as.integer(as.factor(fit@data$market))
+    year <- as.integer(as.factor(fit@data$year))
+    cell <- as.integer(as.factor(paste(market, year, sep = "_")))
+    if (!identical(maps$market, market) || !identical(maps$market_year, cell)) {
+      stop("'draw_plan' used an obsolete role market map. ",
+           "Rebuild it with posterior_policy_draws().", call. = FALSE)
+    }
+  }
   if (signature_version == 4L) {
     z <- plan$demand_shock_draws
     if (!is.matrix(z) || !identical(dim(z), c(length(di), nrow(fit@data))) ||
@@ -681,7 +683,8 @@ posterior_policy_draws <- function(fit, n_draws = NULL, seed = NULL,
   }
   intercept_mode <- .market_intercept_parameterization_from_fit(fit)
   if (identical(intercept_mode, "collapsed")) {
-    market_labels <- .lq_market_labels(fit)
+    market <- .quality_market_observation_index(fit@stan_data, incidence, nrow(fit@data))
+    market_labels <- .fitted_market_labels(fit, market)
     if (!is.matrix(plan$market_intercept_draws) ||
         nrow(plan$market_intercept_draws) != length(di) ||
         ncol(plan$market_intercept_draws) != length(market_labels) ||

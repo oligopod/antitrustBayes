@@ -3,87 +3,136 @@ NULL
 
 # ---- Internal helper: apply antitrust method across posterior draws ----
 
-#' Apply an antitrust method across valid posterior draws
+#' Apply a structural method at every requested posterior position
 #'
 #' @param object A \code{BayesSim} object.
-#' @param fn A function taking a single antitrust sim object and returning
-#'   a numeric result (vector, matrix, or scalar).
-#' @param market Which market(s) to compute for. Default \code{NULL} (all).
-#' @return A list (one per market) of lists of per-draw results.
+#' @param fn The structural method to evaluate.
+#' @param market Market IDs to compute. Default \code{NULL} selects all.
+#' @param type Shape of the required method result.
+#' @param pre Which lineup is used for matrix results.
+#' @return One record per market with aligned values and failure diagnostics.
 #' @keywords internal
-.apply_to_sims <- function(object, fn, market = NULL) {
+.apply_to_sims <- function(object, fn, market = NULL,
+                           type = c("matrix", "numeric", "logical"), pre = TRUE) {
+  type <- match.arg(type)
   mks <- object@market_ids
-  if (!is.null(market)) {
-    mks <- intersect(as.character(market), mks)
+  if (!is.null(market)) mks <- intersect(as.character(market), mks)
+
+  n <- object@n_draws
+  positions <- seq_len(n)
+  selection <- object@metadata$source_selection
+  ids <- selection$draw_id %||% object@metadata$draw_indices %||% positions
+  if (length(ids) != n || (!is.null(selection) && nrow(selection) != n)) {
+    stop("Stored BayesSim draw IDs are misaligned with requested positions.", call. = FALSE)
   }
 
   out <- list()
   for (mk in mks) {
-    sims_mk <- object@sims[[mk]]
-    valid <- which(!vapply(sims_mk, is.null, logical(1)))
-    draw_results <- vector("list", length(valid))
-    for (j in seq_along(valid)) {
-      draw_results[[j]] <- tryCatch(fn(.terminal_model(sims_mk[[valid[j]]])),
-        error = function(e) NULL
-      )
+    sims <- object@sims[[mk]]
+    if (length(sims) != n) {
+      stop("Stored BayesSim draws are misaligned for market ", mk, ".", call. = FALSE)
     }
-    draw_results <- draw_results[!vapply(draw_results, is.null, logical(1))]
-    out[[mk]] <- draw_results
+    failures <- object@failures[[mk]]
+    reason <- rep(NA_character_, n)
+    values <- vector("list", n)
+    labels <- NULL
+    for (i in positions) {
+      if (is.null(sims[[i]])) {
+        reason[i] <- if (length(failures) >= i && !is.na(failures[i])) {
+          failures[i]
+        } else "simulation failed for this draw"
+        next
+      }
+      value <- tryCatch({
+        sim <- .terminal_model(sims[[i]])
+        if (type == "matrix") {
+          state <- .simulation_matrix_state(sim, pre)
+          current <- state$labels
+          if (is.null(labels)) {
+            labels <- current
+          } else if (!identical(current, labels)) {
+            if (anyDuplicated(current) || anyDuplicated(labels)) {
+              stop("cannot align different lineups with repeated product labels")
+            }
+            labels <- union(labels, current)
+          }
+          mat <- fn(state$model)[state$keep, state$keep, drop = FALSE]
+          mat[!state$active, ] <- NA_real_
+          mat[, !state$active] <- NA_real_
+          if (!is.numeric(mat) || !any(is.finite(mat))) {
+            stop("method returned no finite matrix entries for this draw")
+          }
+          mat[!is.finite(mat)] <- NA_real_
+          dimnames(mat) <- list(current, current)
+          mat
+        } else {
+          val <- fn(sim)
+          if (length(val) != 1L || !is.null(dim(val)) ||
+              (type == "numeric" && (!is.numeric(val) || !is.finite(val))) ||
+              (type == "logical" && (!is.logical(val) || is.na(val)))) {
+            stop("method returned no valid ", type, " scalar for this draw")
+          }
+          val
+        }
+      }, error = identity)
+      if (inherits(value, "error")) {
+        reason[i] <- conditionMessage(value)
+      } else {
+        values[[i]] <- value
+      }
+    }
+
+    valid <- which(is.na(reason))
+    if (type == "matrix") {
+      lineups <- object@metadata$product_lineups[[mk]]
+      prices <- if (pre) object@price_pre[[mk]] else object@price_post[[mk]]
+      # Older objects may have the same labels in both price matrices.
+      # Only products with a stored price can establish the selected state.
+      labels <- labels %||% lineups[[if (pre) "pre" else "post"]]
+      if (is.null(labels) && is.matrix(prices)) {
+        labels <- colnames(prices)[colSums(is.finite(prices)) > 0L]
+      }
+      result <- array(NA_real_, dim = c(length(labels), length(labels), n),
+                      dimnames = list(labels, labels, as.character(ids)))
+      for (i in valid) {
+        current <- rownames(values[[i]])
+        where <- if (identical(current, labels)) seq_along(labels) else match(current, labels)
+        result[where, where, i] <- values[[i]]
+      }
+    } else {
+      result <- rep(if (type == "logical") NA else NA_real_, n)
+      if (length(valid)) result[valid] <- unlist(values[valid], use.names = FALSE)
+    }
+    out[[mk]] <- list(values = result, diagnostics = list(
+      draw_indices = ids, model_index = selection$model_index,
+      n_draws = n, n_valid = length(valid), failure_reason = reason
+    ))
   }
   out
 }
 
-#' Summarise per-draw results into a data frame
-#'
-#' Takes the output of \code{.apply_to_sims} where each draw result is a
-#' named numeric vector, and produces a summary data frame.
-#' @param draw_list List of numeric vectors (one per draw).
-#' @param posterior Logical. If \code{TRUE}, return the full matrix of draws.
-#' @return A data frame with columns mean, sd, q025, median, q975 (or a
-#'   matrix if \code{posterior = TRUE}).
-#' @keywords internal
-.summarise_vector_draws <- function(draw_list, posterior = FALSE) {
-  mat <- do.call(rbind, draw_list)
-  if (posterior) {
-    return(mat)
-  }
-  data.frame(
-    mean = colMeans(mat, na.rm = TRUE),
-    sd = apply(mat, 2, sd, na.rm = TRUE),
-    q025 = apply(mat, 2, quantile, probs = 0.025, na.rm = TRUE),
-    median = apply(mat, 2, quantile, probs = 0.5, na.rm = TRUE),
-    q975 = apply(mat, 2, quantile, probs = 0.975, na.rm = TRUE),
-    stringsAsFactors = FALSE
-  )
+.bayes_sim_method_result <- function(draws, posterior, summarise) {
+  out <- lapply(draws, function(draw) {
+    result <- if (posterior) draw$values else summarise(draw$values)
+    for (field in names(draw$diagnostics)) {
+      attr(result, field) <- draw$diagnostics[[field]]
+    }
+    result
+  })
+  if (length(out) == 1L) out[[1L]] else out
 }
 
-#' Summarise per-draw matrix results (e.g. elasticity matrices)
-#'
-#' @param draw_list List of matrices (one per draw).
-#' @param posterior Logical. If \code{TRUE}, return a 3D array.
-#' @return A list with \code{mean} and \code{sd} matrices, or a 3D array
-#'   if \code{posterior = TRUE}.
-#' @keywords internal
-.summarise_matrix_draws <- function(draw_list, posterior = FALSE) {
-  n <- length(draw_list)
-  nr <- nrow(draw_list[[1]])
-  nc <- ncol(draw_list[[1]])
-  rn <- rownames(draw_list[[1]])
-  cn <- colnames(draw_list[[1]])
+.bayes_sim_matrix_summary <- function(draws) {
+  average <- function(x) if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)
+  list(mean = apply(draws, 1:2, average), sd = apply(draws, 1:2, sd, na.rm = TRUE))
+}
 
-  arr <- array(NA_real_,
-    dim = c(nr, nc, n),
-    dimnames = list(rn, cn, NULL)
-  )
-  for (i in seq_len(n)) arr[, , i] <- draw_list[[i]]
-
-  if (posterior) {
-    return(arr)
-  }
-  list(
-    mean = apply(arr, c(1, 2), mean, na.rm = TRUE),
-    sd   = apply(arr, c(1, 2), sd, na.rm = TRUE)
-  )
+.bayes_sim_cv_summary <- function(draws) {
+  values <- draws[is.finite(draws)]
+  c(mean = if (length(values)) mean(values) else NA_real_,
+    sd = sd(values),
+    stats::setNames(quantile(values, c(.025, .5, .975), names = FALSE),
+                    c("q025", "median", "q975")))
 }
 
 
@@ -231,6 +280,14 @@ setMethod("summary", "BayesLogit", function(object) {
 #' @return If a single market: a list with \code{mean} and \code{sd}
 #'   matrices (or a 3D array if \code{posterior = TRUE}).
 #'   If multiple markets: a named list of such results.
+#' @details Results carry \code{draw_indices}, \code{n_draws}, \code{n_valid}
+#'   and \code{failure_reason} attributes in requested draw order. A failed
+#'   result occupies its original slice as \code{NA}, and summaries use the
+#'   available entries. Matrices use the product labels for the selected
+#'   state, including when all draws fail and the lineup can be determined
+#'   from the policy. In model-averaged results, \code{model_index} identifies the
+#'   source model for each draw. Older objects without saved draw identifiers
+#'   use their stored draw positions.
 #'
 #' @seealso \code{\link[antitrust]{elast}}
 #' @rdname elast-BayesSim
@@ -239,21 +296,9 @@ setMethod(
   "elast", "BayesSim",
   function(object, pre = TRUE, market = NULL, posterior = FALSE) {
     if (is.null(market)) market <- object@market_ids[1]
-    fn <- function(sim) {
-      base <- .lineup_baseline(sim)
-      mat <- elast(if (pre && !is.null(base)) base else sim, pre = pre)
-      if (!pre && !is.null(base)) mat <- mat[sim@subset, sim@subset, drop = FALSE]
-      mat
-    }
-    draws <- .apply_to_sims(object, fn, market = market)
-
-    out <- lapply(draws, function(dl) {
-      if (length(dl) == 0L) {
-        return(NULL)
-      }
-      .summarise_matrix_draws(dl, posterior = posterior)
-    })
-    if (length(out) == 1L) out[[1]] else out
+    draws <- .apply_to_sims(object, function(sim) elast(sim, pre = pre),
+                            market = market, pre = pre)
+    .bayes_sim_method_result(draws, posterior, .bayes_sim_matrix_summary)
   }
 )
 
@@ -270,7 +315,7 @@ setMethod(
 #' @param market Which market(s). Default \code{NULL} (first).
 #' @param posterior Logical. If \code{TRUE}, return the full 3D array.
 #'
-#' @return Same structure as \code{elast}.
+#' @return Same structure and draw diagnostics as \code{\link{elast,BayesSim-method}}.
 #'
 #' @seealso \code{\link[antitrust]{diversion}}
 #' @rdname diversion-BayesSim
@@ -280,24 +325,9 @@ setMethod(
   function(object, pre = TRUE, revenue = FALSE,
            market = NULL, posterior = FALSE) {
     if (is.null(market)) market <- object@market_ids[1]
-    fn <- function(sim) {
-      base <- .lineup_baseline(sim)
-      mat <- diversion(if (pre && !is.null(base)) base else sim,
-        pre = pre,
-        revenue = revenue
-      )
-      if (!pre && !is.null(base)) mat <- mat[sim@subset, sim@subset, drop = FALSE]
-      mat
-    }
-    draws <- .apply_to_sims(object, fn, market = market)
-
-    out <- lapply(draws, function(dl) {
-      if (length(dl) == 0L) {
-        return(NULL)
-      }
-      .summarise_matrix_draws(dl, posterior = posterior)
-    })
-    if (length(out) == 1L) out[[1]] else out
+    fn <- function(sim) diversion(sim, pre = pre, revenue = revenue)
+    draws <- .apply_to_sims(object, fn, market = market, pre = pre)
+    .bayes_sim_method_result(draws, posterior, .bayes_sim_matrix_summary)
   }
 )
 
@@ -313,7 +343,10 @@ setMethod(
 #' @return If a single market: a named numeric with \code{mean}, \code{sd},
 #'   \code{q025}, \code{median}, \code{q975} (or a numeric vector of draws
 #'   if \code{posterior = TRUE}).
-#'   If multiple markets: a named list or data frame of such results.
+#'   If multiple markets: a named list of such results.
+#' @details A failed result is \code{NA} in requested draw order. Summaries
+#'   use the available values. The result has the draw diagnostics described
+#'   in \code{\link{elast,BayesSim-method}}.
 #'
 #' @seealso \code{\link[antitrust]{CV}}
 #' @rdname CV-BayesSim
@@ -321,26 +354,8 @@ setMethod(
 setMethod(
   "CV", "BayesSim",
   function(object, market = NULL, posterior = FALSE) {
-    fn <- function(sim) CV(sim)
-    draws <- .apply_to_sims(object, fn, market = market)
-
-    out <- lapply(draws, function(dl) {
-      if (length(dl) == 0L) {
-        return(NULL)
-      }
-      vals <- unlist(dl)
-      if (posterior) {
-        return(vals)
-      }
-      c(
-        mean = mean(vals, na.rm = TRUE),
-        sd = sd(vals, na.rm = TRUE),
-        q025 = unname(quantile(vals, 0.025, na.rm = TRUE)),
-        median = unname(quantile(vals, 0.5, na.rm = TRUE)),
-        q975 = unname(quantile(vals, 0.975, na.rm = TRUE))
-      )
-    })
-    if (length(out) == 1L) out[[1]] else out
+    draws <- .apply_to_sims(object, CV, market = market, type = "numeric")
+    .bayes_sim_method_result(draws, posterior, .bayes_sim_cv_summary)
   }
 )
 
@@ -356,18 +371,19 @@ setMethod(
 #' @param ssnip Signed threshold for the hypothetical monopolist or
 #'   monopsonist test. The default \code{0.05} describes an output price
 #'   increase. In an input market, use \code{-0.05} to test a five percent
-#'   reduction in the rate paid to suppliers. With \code{posterior = TRUE},
-#'   compare the returned length with \code{object@@n_draws} and inspect
-#'   missing results before reporting a frequency.
+#'   reduction in the rate paid to suppliers.
 #' @param market Which market(s). Default \code{NULL} (first).
 #' @param posterior Logical. If \code{TRUE}, return the full logical vector
 #'   of per-draw results.
 #' @param ... Additional arguments passed to
 #'   \code{\link[antitrust]{HypoMonTest}}.
 #'
-#' @return If \code{posterior = FALSE} (default): proportion of draws where
-#'   the HMT passes (i.e., the probability that a SSNIP is profitable).
+#' @return If \code{posterior = FALSE} (default): proportion of valid draws
+#'   where the HMT passes (i.e., the probability that a SSNIP is profitable).
 #'   If \code{posterior = TRUE}: a logical vector of per-draw results.
+#' @details A failed result is \code{NA} in requested draw order. The
+#'   proportion is \code{NA} if no draws are valid. The result has the draw
+#'   diagnostics described in \code{\link{elast,BayesSim-method}}.
 #'
 #' @seealso \code{\link[antitrust]{HypoMonTest}}
 #' @rdname HypoMonTest-BayesSim
@@ -384,19 +400,9 @@ setMethod(
         ssnip = ssnip, ...
       )
     }
-    draws <- .apply_to_sims(object, fn, market = market)
-
-    out <- lapply(draws, function(dl) {
-      if (length(dl) == 0L) {
-        return(NULL)
-      }
-      vals <- unlist(dl)
-      if (posterior) {
-        return(vals)
-      }
-      mean(vals, na.rm = TRUE)
-    })
-    if (length(out) == 1L) out[[1]] else out
+    draws <- .apply_to_sims(object, fn, market = market, type = "logical")
+    fraction <- function(x) if (all(is.na(x))) NA_real_ else mean(x, na.rm = TRUE)
+    .bayes_sim_method_result(draws, posterior, fraction)
   }
 )
 
