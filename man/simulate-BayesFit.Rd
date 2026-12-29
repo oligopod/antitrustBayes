@@ -145,7 +145,7 @@ for policy simulation.}
 
 \item{seed}{Optional nonnegative integer seed for posterior draw selection
 and any quality or role realizations generated during simulation. An
-explicit seed leaves the caller's random-number state unchanged. A supplied
+explicit seed restores the caller's \code{.Random.seed} on return. A supplied
 \code{draw_plan} already fixes these realizations.}
 }
 \value{
