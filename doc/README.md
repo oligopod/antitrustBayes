@@ -21,6 +21,9 @@ label. See the [simulation regressions](../tests/testthat/test-simulation-pipeli
 for panel selection, exact roles, ambiguous labels and failed draws.
 The [market-draw alignment regressions](../tests/testthat/test-market-draw-alignment.R)
 check fitted market and year indices against fixed-draw prices and role states.
+The [posterior method regressions](../tests/testthat/test-posterior-method-draws.R)
+check draw positions and diagnostics for elasticities, diversion, welfare and
+the hypothetical monopolist test.
 
 ## Current development
 

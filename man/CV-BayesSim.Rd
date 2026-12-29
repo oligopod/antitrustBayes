@@ -17,11 +17,17 @@
 If a single market: a named numeric with \code{mean}, \code{sd},
 \code{q025}, \code{median}, \code{q975} (or a numeric vector of draws
 if \code{posterior = TRUE}).
-If multiple markets: a named list or data frame of such results.
+If multiple markets: a named list of such results.
 }
 \description{
 Computes consumer welfare (compensating variation) for each posterior draw
 stored in a \code{\linkS4class{BayesSim}} object.
+}
+\details{
+A failed result is \code{NA} in requested draw order. Summaries
+use the available values. The result has the draw diagnostics described
+in \code{\link{elast,BayesSim-method}}.
+#'
 }
 \seealso{
 \code{\link[antitrust]{CV}}

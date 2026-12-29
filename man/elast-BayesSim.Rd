@@ -27,6 +27,16 @@ If multiple markets: a named list of such results.
 Computes own- and cross-price elasticities for each posterior draw stored
 in a \code{\linkS4class{BayesSim}} object.
 }
+\details{
+Results carry \code{draw_indices}, \code{n_draws}, \code{n_valid}
+and \code{failure_reason} attributes in requested draw order. A failed
+result occupies its original slice as \code{NA}, and summaries use the
+available entries. Products are matched by label within the selected
+state. In model-averaged results, \code{model_index} identifies the
+source model for each draw. Older objects without saved draw identifiers
+use their stored draw positions.
+#'
+}
 \seealso{
 \code{\link[antitrust]{elast}}
 }

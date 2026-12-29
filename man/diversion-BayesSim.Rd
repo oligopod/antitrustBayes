@@ -26,7 +26,8 @@ Default \code{FALSE}.}
 \item{posterior}{Logical. If \code{TRUE}, return the full 3D array.}
 }
 \value{
-Same structure as \code{elast}.
+Same structure and draw diagnostics as \code{\link{elast,BayesSim-method}}.
+#'
 }
 \description{
 Computes diversion ratios for each posterior draw stored in a

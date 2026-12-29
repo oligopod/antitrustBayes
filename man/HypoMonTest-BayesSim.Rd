@@ -22,9 +22,7 @@ market.}
 \item{ssnip}{Signed threshold for the hypothetical monopolist or
 monopsonist test. The default \code{0.05} describes an output price
 increase. In an input market, use \code{-0.05} to test a five percent
-reduction in the rate paid to suppliers. With \code{posterior = TRUE},
-compare the returned length with \code{object@n_draws} and inspect
-missing results before reporting a frequency.}
+reduction in the rate paid to suppliers.}
 
 \item{market}{Which market(s). Default \code{NULL} (first).}
 
@@ -35,14 +33,20 @@ of per-draw results.}
 \code{\link[antitrust]{HypoMonTest}}.}
 }
 \value{
-If \code{posterior = FALSE} (default): proportion of draws where
-the HMT passes (i.e., the probability that a SSNIP is profitable).
+If \code{posterior = FALSE} (default): proportion of valid draws
+where the HMT passes (i.e., the probability that a SSNIP is profitable).
 If \code{posterior = TRUE}: a logical vector of per-draw results.
 }
 \description{
 Evaluates the Hypothetical Monopolist Test for each posterior draw stored
 in a \code{\linkS4class{BayesSim}} object, returning the proportion of
 draws for which the test passes.
+}
+\details{
+A failed result is \code{NA} in requested draw order. The
+proportion is \code{NA} if no draws are valid. The result has the draw
+diagnostics described in \code{\link{elast,BayesSim-method}}.
+#'
 }
 \seealso{
 \code{\link[antitrust]{HypoMonTest}}
