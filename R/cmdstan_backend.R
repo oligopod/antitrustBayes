@@ -102,11 +102,20 @@
     logit_ordered_panel = c(1L, 0L, 1L, 1L, 0L),
     stop("Unknown relative-panel Stan kernel: ", kernel, call. = FALSE)
   )
+  # Keep comments and quoted strings verbatim. A reference to a likelihood
+  # call in a comment must not satisfy the match count for an active call.
+  program <- paste(lines, collapse = "\n")
+  non_code <- paste(c("/\\*(?s:.*?)\\*/", "//[^\\n]*",
+                      '"(?:[^"\\\\]|\\\\.)*"'), collapse = "|")
+  segments <- regmatches(program, gregexpr(non_code, program, perl = TRUE),
+                         invert = NA)[[1L]]
+  code_segments <- seq.int(1L, length(segments), by = 2L)
+  code <- segments[code_segments]
   replace <- function(pattern, replacement, expected_count) {
-    hits <- gregexpr(pattern, lines, fixed = TRUE)
-    actual <- sum(lengths(regmatches(lines, hits)))
+    hits <- gregexpr(pattern, code, fixed = TRUE)
+    actual <- sum(lengths(regmatches(code, hits)))
     .check_stan_kernel_matches(kernel, pattern, actual, expected_count)
-    lines <<- gsub(pattern, replacement, lines, fixed = TRUE)
+    code <<- gsub(pattern, replacement, code, fixed = TRUE)
   }
   replace("relative_local_gaussian_logpdf(relative_base_resid, relative_base_var,",
     "panel_local_gaussian_logpdf(market_panel[m] > 0, relative_base_resid, relative_base_var,", expected[1L])
@@ -118,7 +127,8 @@
     "relative_share_ll = panel_gaussian_logpdf(global_panel > 0,", expected[4L])
   replace("relative_margin_ll + relative_gaussian_logpdf(",
     "relative_margin_ll + panel_gaussian_logpdf(global_panel == 2,", expected[5L])
-  .write_generated_kernel(kernel, lines)
+  segments[code_segments] <- code
+  .write_generated_kernel(kernel, paste0(segments, collapse = ""))
 }
 
 .write_generated_kernel <- function(kernel, lines) {

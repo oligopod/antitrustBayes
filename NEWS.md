@@ -2,6 +2,7 @@
 
 - Check the required anchors and likelihood substitutions when generating panel and sparse Stan kernels.
 - Preserve undefined relative price changes as missing values at a zero baseline rate in `bayes_avg()`.
+- Warn when Nutpie reports divergent transitions after warmup and give a lower bound when some divergence flags are unavailable.
 
 # antitrustBayes 0.3.0.9008
 

@@ -25,14 +25,25 @@ test_that("relative panel generation rejects missing and extra likelihood sites"
   expect_error(.cmdstan_kernel_file(kernel, stan_root = root),
     paste0(kernel, ".*expected 1 match.*relative_share_ll.*found 0"))
 
+  comments <- c(paste("//", pattern), "/*", pattern, "*/")
+  printed <- paste0('        print("', pattern, '");')
+  writeLines(c(append(rewrapped, printed, after = at - 1L), comments), target)
+  expect_error(.cmdstan_kernel_file(kernel, stan_root = root),
+    paste0(kernel, ".*expected 1 match.*relative_share_ll.*found 0"))
+  writeLines(c(append(base, printed, after = at - 1L), comments), target)
+  generated <- .cmdstan_kernel_file(kernel, stan_root = root)
+  generated_lines <- readLines(generated)
+  expect_identical(tail(generated_lines, length(comments)), comments)
+  expect_true(printed %in% generated_lines)
+
   repeated <- base
-  repeated[at] <- paste0(base[at], " // ", pattern)
+  repeated[at] <- paste(base[at], pattern)
   writeLines(repeated, target)
   expect_error(.cmdstan_kernel_file(kernel, stan_root = root),
     paste0(kernel, ".*expected 1 match.*relative_share_ll.*found 2"))
 
   # Supply kernels have no score indexed by ordered partition state.
-  unexpected <- append(base, "  // score[kk] += relative_gaussian_logpdf(")
+  unexpected <- append(base, "  score[kk] += relative_gaussian_logpdf(")
   writeLines(unexpected, target)
   expect_error(.cmdstan_kernel_file(kernel, stan_root = root),
     paste0(kernel, ".*expected 0 match.*score.*found 1"))

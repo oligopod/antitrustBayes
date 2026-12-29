@@ -219,6 +219,34 @@ test_that("native Nutpie draws retain generated quantities, log density, and pro
   expect_error(.nutpie_sample(model, data, options), "every requested chain")
 })
 
+test_that("Nutpie warns on observed post-warmup divergences", {
+  draws <- array(1:3, c(3L, 1L, 1L), dimnames = list(NULL, NULL, "theta"))
+  attr(draws, "warmup_diagnostics") <- list(diverging = TRUE)
+  diagnostics <- list(chain = rep(1L, 3L), draw = 1:3, logp = -1:-3,
+                      diverging = c(TRUE, FALSE, TRUE))
+  local_mocked_bindings(.nutpie_require = function() invisible(TRUE),
+    .nutpie_with_cache = function(expr) expr,
+    .nutpie_sample_native = function(...) draws,
+    .nutpie_diagnostics_native = function(draws) diagnostics)
+  model <- structure(list(), class = "NutpieModel")
+  options <- .nutpie_test_options()
+  options$chains <- 1L
+  options$iter <- 4L
+  options$warmup <- 1L
+
+  expect_warning(.nutpie_sample(model, list(N = 1L), options),
+                 "Nutpie reported 2 divergent transitions after warmup")
+  diagnostics$diverging <- c(FALSE, NA, TRUE)
+  expect_warning(.nutpie_sample(model, list(N = 1L), options),
+                 "Nutpie reported at least 1 divergent transition after warmup")
+  diagnostics$diverging <- c(FALSE, NA, FALSE)
+  expect_warning(.nutpie_sample(model, list(N = 1L), options), NA)
+  diagnostics$diverging <- rep(FALSE, 3L)
+  expect_warning(.nutpie_sample(model, list(N = 1L), options), NA)
+  diagnostics$diverging <- NULL
+  expect_warning(.nutpie_sample(model, list(N = 1L), options), NA)
+})
+
 test_that("Nutpie compiles exactly the shared kernel in an external cache", {
   skip_if_not_installed("nutpieR", "1.9.1")
   cache <- tempfile("nutpie-source-fixture-")
