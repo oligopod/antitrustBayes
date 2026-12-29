@@ -86,14 +86,18 @@ test_that("entry and exit preserve the correct pre- and post-policy matrix ident
     antitrust::counterfactual(entry = antitrust::entrant("d", meanval = 0, cost = .8)),
     antitrust::counterfactual(exit = "b")
   )
-  for (policy in policies) {
+  for (i in seq_along(policies)) {
+    policy <- policies[[i]]
     sim <- simulate(fixture$fit, policy, draw_plan = fixture$plan, mc.cores = 1L)
     sim@sims$unit_1[2L] <- list(NULL)
     for (fn in list(elast, diversion)) {
       before <- fn(sim, pre = TRUE, posterior = TRUE)
       after <- fn(sim, pre = FALSE, posterior = TRUE)
       expect_identical(rownames(before), letters[1:3])
-      expect_identical(rownames(after), colnames(calcPrices(sim, FALSE)$unit_1))
+      expected_post <- list(letters[1:4], letters[1:3])[[i]]
+      expect_identical(rownames(after), expected_post)
+      expect_true(all(rownames(after) %in% colnames(calcPrices(sim, FALSE)$unit_1)))
+      if (i == 2L) expect_true(all(is.na(after["b", , ])))
       expect_identical(dimnames(after)[[3L]], as.character(fixture$plan$draw_indices))
       expect_true(all(is.na(after[, , 2L])))
       expect_equal(attr(after, "n_valid"), 2L)
@@ -132,4 +136,62 @@ test_that("model averaging retains source model and posterior draw identity", {
     position <- match(sources$draw[[i]], fixture$plan$draw_indices)
     CV(original@sims$unit_1[[position]])
   }, numeric(1)))
+})
+
+test_that("all failed draws preserve the separate pre- and post-policy lineups", {
+  fixture <- .method_draw_fixture()
+  entrant <- antitrust::entrant("d", meanval = 0, cost = .8)
+  policies <- list(
+    list(cf = antitrust::counterfactual(entry = entrant),
+         pre = c("a", "b", "c"), post = c("a", "b", "c", "d")),
+    list(cf = antitrust::counterfactual(exit = "b"),
+         pre = c("a", "b", "c"), post = c("a", "b", "c")),
+    list(cf = antitrust::add_step(antitrust::counterfactual(entry = entrant), exit = "c"),
+         pre = c("a", "b", "c", "d"), post = c("a", "b", "c", "d"))
+  )
+  check <- function(sim, policy) {
+    for (method in list(elast, diversion)) {
+      for (pre in c(TRUE, FALSE)) {
+        labels <- if (pre) policy$pre else policy$post
+        result <- method(sim, pre = pre, posterior = TRUE)
+        expect_identical(dimnames(result), list(labels, labels, as.character(fixture$plan$draw_indices)))
+        expect_true(all(is.na(result)))
+        expect_identical(attr(result, "n_valid"), 0L)
+      }
+    }
+  }
+
+  for (policy in policies) {
+    sim <- simulate(fixture$fit, policy$cf, draw_plan = fixture$plan, mc.cores = 1L)
+    sim@sims$unit_1[] <- list(NULL)
+    check(sim, policy)
+  }
+
+  expect_warning(invalid <- simulate(fixture$fit, policies[[1L]]$cf,
+    draw_plan = fixture$plan, mc.cores = 1L, solver = "not-a-solver"), "3 of 3")
+  check(invalid, policies[[1L]])
+  expect_identical(colnames(invalid@price_post$unit_1), policies[[1L]]$post)
+
+  local({
+    local_mocked_bindings(.result_values = function(...) stop("assembly failed"),
+                          .package = "antitrustBayes")
+    expect_warning(failed <- simulate(fixture$fit, policies[[1L]]$cf,
+      draw_plan = fixture$plan, mc.cores = 1L), "3 of 3")
+    check(failed, policies[[1L]])
+    expect_identical(colnames(failed@price_post$unit_1), policies[[1L]]$post)
+  })
+
+  local_mocked_bindings(build_conduct_object = function(...) stop("no structural fit"),
+                        .package = "antitrustBayes")
+  for (policy in policies) {
+    expect_warning(failed <- simulate(fixture$fit, policy$cf,
+      draw_plan = fixture$plan, mc.cores = 1L), "3 of 3")
+    check(failed, policy)
+    expect_true(all(policy$post %in% colnames(calcPrices(failed, FALSE)$unit_1)))
+  }
+  combine <- antitrust::counterfactual(ownership = c("a", "a", "c"), combine = TRUE)
+  expect_warning(unknown <- simulate(fixture$fit, combine,
+    draw_plan = fixture$plan, mc.cores = 1L), "3 of 3")
+  expect_identical(dim(elast(unknown, pre = FALSE, posterior = TRUE)), c(0L, 0L, 3L))
+  expect_identical(dim(elast(unknown, pre = FALSE)$mean), c(0L, 0L))
 })

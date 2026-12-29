@@ -550,7 +550,7 @@ NULL
     raw <- .run_simulation_draws(draw_indices, mc.cores, function(index, pos, context) {
       simulate_draw(object, draws, plan, policy, unit, index, pos, context)
     })
-    .assemble_unit(raw, unit$market, draw_indices)
+    .assemble_unit(raw, unit$market, draw_indices, .planned_simulation_lineups(unit))
   })
   names(units) <- setup$units$unit_id
   .assemble_simulation(object, units, draw_indices, n_total, policy,

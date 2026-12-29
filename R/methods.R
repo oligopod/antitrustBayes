@@ -46,10 +46,8 @@ NULL
       value <- tryCatch({
         sim <- .terminal_model(sims[[i]])
         if (type == "matrix") {
-          baseline <- .lineup_baseline(sim)
-          model <- if (pre && !is.null(baseline)) baseline else sim
-          active <- if (!pre && !is.null(baseline)) sim@subset else seq_along(model@labels)
-          current <- as.character(model@labels[active])
+          state <- .simulation_matrix_state(sim, pre)
+          current <- state$labels
           if (is.null(labels)) {
             labels <- current
           } else if (!identical(current, labels)) {
@@ -58,13 +56,9 @@ NULL
             }
             labels <- union(labels, current)
           }
-          mat <- fn(model)[active, active, drop = FALSE]
-          if (!pre && is.null(baseline) && length(sim@subset) == nrow(mat)) {
-            # Legacy exits can keep the original labels in stored price rows.
-            # Those labels have no derivatives in the post-policy state.
-            mat[!sim@subset, ] <- NA_real_
-            mat[, !sim@subset] <- NA_real_
-          }
+          mat <- fn(state$model)[state$keep, state$keep, drop = FALSE]
+          mat[!state$active, ] <- NA_real_
+          mat[, !state$active] <- NA_real_
           if (!is.numeric(mat) || !any(is.finite(mat))) {
             stop("method returned no finite matrix entries for this draw")
           }
@@ -90,8 +84,14 @@ NULL
 
     valid <- which(is.na(reason))
     if (type == "matrix") {
-      labels <- labels %||% object@product_labels[[mk]] %||%
-        colnames(object@price_post[[mk]])
+      lineups <- object@metadata$product_lineups[[mk]]
+      prices <- if (pre) object@price_pre[[mk]] else object@price_post[[mk]]
+      # Older objects may have the same labels in both price matrices.
+      # Only products with a stored price can establish the selected state.
+      labels <- labels %||% lineups[[if (pre) "pre" else "post"]]
+      if (is.null(labels) && is.matrix(prices)) {
+        labels <- colnames(prices)[colSums(is.finite(prices)) > 0L]
+      }
       result <- array(NA_real_, dim = c(length(labels), length(labels), n),
                       dimnames = list(labels, labels, as.character(ids)))
       for (i in valid) {
@@ -283,8 +283,9 @@ setMethod("summary", "BayesLogit", function(object) {
 #' @details Results carry \code{draw_indices}, \code{n_draws}, \code{n_valid}
 #'   and \code{failure_reason} attributes in requested draw order. A failed
 #'   result occupies its original slice as \code{NA}, and summaries use the
-#'   available entries. Products are matched by label within the selected
-#'   state. In model-averaged results, \code{model_index} identifies the
+#'   available entries. Matrices use the product labels for the selected
+#'   state, including when all draws fail and the lineup can be determined
+#'   from the policy. In model-averaged results, \code{model_index} identifies the
 #'   source model for each draw. Older objects without saved draw identifiers
 #'   use their stored draw positions.
 #'

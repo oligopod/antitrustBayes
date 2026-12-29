@@ -31,8 +31,9 @@ in a \code{\linkS4class{BayesSim}} object.
 Results carry \code{draw_indices}, \code{n_draws}, \code{n_valid}
 and \code{failure_reason} attributes in requested draw order. A failed
 result occupies its original slice as \code{NA}, and summaries use the
-available entries. Products are matched by label within the selected
-state. In model-averaged results, \code{model_index} identifies the
+available entries. Matrices use the product labels for the selected
+state, including when all draws fail and the lineup can be determined
+from the policy. In model-averaged results, \code{model_index} identifies the
 source model for each draw. Older objects without saved draw identifiers
 use their stored draw positions.
 #'

@@ -127,6 +127,45 @@
   if (!is.null(base) && !identical(base@labels, model@labels)) base
 }
 
+.simulation_matrix_state <- function(model, pre) {
+  baseline <- .lineup_baseline(model)
+  if (pre && !is.null(baseline)) model <- baseline
+  keep <- rep(TRUE, length(model@labels))
+  active <- if (!pre && length(model@subset) == length(keep)) model@subset else keep
+  if (!pre && !is.null(baseline)) keep <- active
+  list(model = model, keep = keep, active = active[keep],
+       labels = as.character(model@labels[keep]))
+}
+
+# Product identities for explicit entry and exit are known before solving.
+# A combination may derive its source products and label from the model.
+.planned_simulation_lineups <- function(unit) {
+  labels <- as.character(unit$market$labels)
+  if (!methods::is(unit$scenario, "Counterfactual")) {
+    return(list(pre = labels, post = labels, price = labels))
+  }
+  active <- rep(TRUE, length(labels))
+  steps <- unit$scenario@steps
+  for (i in seq_along(steps)) {
+    pre <- labels
+    changes <- steps[[i]]@changes
+    unknown <- list(pre = if (i == length(steps)) pre else character(),
+                    post = character())
+    if (!is.null(changes$combine)) return(unknown)
+    entrants <- vapply(changes$entry, methods::slot, character(1), "label")
+    labels <- c(labels, entrants)
+    active <- c(active, rep(TRUE, length(entrants)))
+    keep <- tryCatch(.stack_native_subset(changes$exit, labels, length(labels)),
+                     error = function(e) NULL)
+    if (is.null(keep)) return(unknown)
+    active <- active & keep
+  }
+  # A terminal expansion uses the new active lineup. An exit without an
+  # expansion retains the same padded product axes as its stored prices.
+  post <- if (length(entrants)) labels[active] else labels
+  list(pre = pre, post = post, price = labels)
+}
+
 .result_values <- function(result, fallback_labels) {
   model <- .terminal_model(result)
   price_pre <- as.numeric(model@pricePre)
@@ -158,16 +197,19 @@
     price_pre = price_pre, price_post = price_post,
     shares_pre = shares_pre, shares_post = shares_post,
     labels = labels,
+    lineups = list(pre = .simulation_matrix_state(model, TRUE)$labels,
+                   post = .simulation_matrix_state(model, FALSE)$labels),
     latent_quality = attr(result, "bayes_latent_quality", exact = TRUE)
   )
 }
 
-.assemble_unit <- function(raw, market_object, draw_indices = NULL) {
+.assemble_unit <- function(raw, market_object, draw_indices = NULL, lineups = NULL) {
   results <- lapply(raw, `[[`, "result")
   failures <- vapply(raw, `[[`, character(1), "error")
   failure_details <- lapply(raw, function(x) x$failure_detail)
   values <- vector("list", length(results))
   reference_labels <- NULL
+  reference_lineups <- NULL
   assembly_failure <- function(error, i) .bayes_sim_failure_detail(
     error, "result_assembly",
     if (is.null(draw_indices)) NA_integer_ else draw_indices[[i]])
@@ -186,6 +228,7 @@
     if (is.null(values[[i]])) next
     if (is.null(reference_labels)) {
       reference_labels <- values[[i]]$labels
+      reference_lineups <- values[[i]]$lineups
     } else if (!identical(values[[i]]$labels, reference_labels)) {
       failures[[i]] <- "The simulated result has inconsistent product labels or dimensions."
       failure_details[[i]] <- assembly_failure(simpleError(failures[[i]]), i)
@@ -194,7 +237,7 @@
     }
   }
 
-  if (is.null(reference_labels)) reference_labels <- market_object$labels
+  if (is.null(reference_labels)) reference_labels <- lineups$price %||% market_object$labels
   n <- length(results)
   k <- length(reference_labels)
   empty <- matrix(NA_real_, nrow = n, ncol = k,
@@ -218,6 +261,7 @@
     signed_relative_change = is.finite(price_pre) & price_pre < 0 &
       is.finite(price_post),
     labels = reference_labels,
+    lineups = reference_lineups %||% lineups[c("pre", "post")],
     price_pre = price_pre,
     price_post = price_post,
     price_change = relative_change,
@@ -260,6 +304,7 @@
   metadata$posterior_draws_available <- n_total
   metadata$posterior_draws_requested <- length(draw_indices)
   metadata$draw_indices <- as.integer(draw_indices)
+  metadata$product_lineups <- field("lineups")
   metadata$demand_anchoring <- demand_anchoring
   metadata$draw_plan <- plan$metadata
   metadata$latent_diagnostics <- field("latent_diagnostics")
