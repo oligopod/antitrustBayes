@@ -455,6 +455,8 @@
     "outside_share_draws", "share_residual_model")
   if (identical(plan$share_basis, "relative"))
     keys <- c(keys, "share_basis", "derived_market_year_intercept_draws", "market_year_labels")
+  if (!is.null(plan$roles_use_fitted_market_map))
+    keys <- c(keys, "roles_use_fitted_market_map")
   digest::digest(plan[keys], algo = "xxhash64", serialize = TRUE)
 }
 
@@ -512,6 +514,8 @@
       role_offset = role_args$role_offset, exact_k = !is.null(k_cache)
     )
   ), class = c("bayes_policy_draw_plan", "list"))
+  if (!is.null(k_cache) && !methods::is(fit, "BayesSpecifiedFit"))
+    plan$roles_use_fitted_market_map <- TRUE
   if (.posterior_demand_shock_model(fit)) {
     shock_seed <- if (is.null(seed)) NULL else
       as.integer((as.double(seed) + 4) %% .Machine$integer.max)
@@ -628,6 +632,19 @@ posterior_policy_draws <- function(fit, n_draws = NULL, seed = NULL,
       !identical(rownames(plan$quality_draws), as.character(di))) {
     stop("'draw_plan' latent states or selected posterior rows were changed; ",
          "rebuild it with posterior_policy_draws().", call. = FALSE)
+  }
+  if (!is.null(plan$k_cache) && !methods::is(fit, "BayesSpecifiedFit") &&
+      !isTRUE(plan$roles_use_fitted_market_map)) {
+    # Older role caches are reusable only if they selected the same fitted
+    # markets and cells under the previous factor encoding.
+    maps <- .fitted_observation_maps(fit)
+    market <- as.integer(as.factor(fit@data$market))
+    year <- as.integer(as.factor(fit@data$year))
+    cell <- as.integer(as.factor(paste(market, year, sep = "_")))
+    if (!identical(maps$market, market) || !identical(maps$market_year, cell)) {
+      stop("'draw_plan' used an obsolete role market map. ",
+           "Rebuild it with posterior_policy_draws().", call. = FALSE)
+    }
   }
   if (signature_version == 4L) {
     z <- plan$demand_shock_draws

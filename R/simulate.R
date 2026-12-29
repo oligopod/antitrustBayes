@@ -148,6 +148,67 @@ NULL
   x
 }
 
+.fitted_observation_maps <- function(object) {
+  df <- object@data
+  stan <- object@stan_data
+  keys <- data.frame(market = as.character(df$market),
+                     year = as.character(df$year))
+
+  # Each stored index must identify exactly one label (or label pair) and
+  # be constant for all its observations. Only one fitted group can be
+  # identified without any evidence of the original indexing.
+  check <- function(index, labels, count, field) {
+    expected <- nrow(unique(labels))
+    if (is.null(count)) count <- expected
+    if (is.null(index) && expected == 1L) index <- rep.int(1L, nrow(df))
+    invalid <- function() {
+      stop("Cannot recover an unambiguous fitted ", field, " map. ",
+           "Use a fit with its original observation indices.", call. = FALSE)
+    }
+    if (length(count) != 1L || is.na(count) || count != expected ||
+        !is.numeric(index) || length(index) != nrow(df) ||
+        anyNA(index) || any(!index %in% seq_len(expected))) invalid()
+    index <- as.integer(index)
+    pairs <- unique(cbind(labels, index = index))
+    if (nrow(pairs) != expected || anyDuplicated(pairs$index)) invalid()
+    index
+  }
+
+  market_levels <- attr(stan, "market_levels", exact = TRUE) %||%
+    object@metadata[["market_levels"]]
+  by_label <- if (!is.null(market_levels)) match(keys$market, market_levels)
+  market <- check(stan[["market"]] %||% by_label, keys["market"],
+                  stan[["N_market"]], "market")
+  if (!is.null(by_label) && !identical(market, by_label)) {
+    stop("Fitted market labels disagree with the observation map.", call. = FALSE)
+  }
+
+  saved_cell <- df[["market_year_idx"]] %||% object@metadata[["market_year_idx"]] %||%
+    attr(stan, "market_year_idx", exact = TRUE)
+  stan_cell <- stan[["market_year_idx"]]
+  cell <- saved_cell %||% stan_cell
+  year_levels <- attr(stan, "year_levels", exact = TRUE)
+  year <- if (!is.null(year_levels)) match(keys$year, year_levels)
+  if (is.null(cell)) {
+    # Older fits can retain the encoded cell levels and original year
+    # levels, even when no observation-level cell index is available.
+    cell_levels <- attr(stan, "mky_levels", exact = TRUE)
+    if (!is.null(cell_levels) && !is.null(year)) {
+      cell <- match(paste(market, year, sep = "_"), cell_levels)
+    }
+  }
+  cell <- check(cell, keys, stan[["N_market_year"]], "market-year")
+  if ((!is.null(stan_cell) &&
+       !identical(as.numeric(stan_cell), as.numeric(cell))) ||
+      (!is.null(stan$mky_to_market) &&
+       !identical(as.numeric(stan$mky_to_market[cell]), as.numeric(market))) ||
+      (!is.null(stan$mky_to_year) && !is.null(year) &&
+       !identical(as.numeric(stan$mky_to_year[cell]), as.numeric(year)))) {
+    stop("Fitted market-year maps disagree.", call. = FALSE)
+  }
+  list(market = market, market_year = cell)
+}
+
 .estimated_simulation_units <- function(object, market, year) {
   validate_fit_spec(object)
   df <- object@data
@@ -209,10 +270,7 @@ NULL
     rownames(units) <- NULL
   }
 
-  market_year_labels <- paste(
-    as.integer(market_factor), as.integer(year_factor), sep = "_"
-  )
-  market_year_factor <- as.factor(market_year_labels)
+  maps <- .fitted_observation_maps(object)
   unit_info <- lapply(seq_len(nrow(units)), function(i) {
     idx <- if (is.na(units$year[[i]])) {
       which(as.character(df$market) == units$market[[i]])
@@ -225,8 +283,8 @@ NULL
       market_id = units$market[[i]],
       year_id = units$year[[i]],
       idx = idx,
-      market_index = as.integer(market_factor)[idx[[1L]]],
-      market_year_index = as.integer(market_year_factor)[idx[[1L]]]
+      market_index = maps$market[idx[[1L]]],
+      market_year_index = maps$market_year[idx[[1L]]]
     )
   })
   list(data = df, units = units, info = unit_info)

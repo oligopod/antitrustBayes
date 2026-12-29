@@ -50,13 +50,12 @@
     stop("bayes_stackelberg_model() requires one unambiguous market-year cell.")
   }
   idx <- which(keep)
-  mm <- match(as.character(d$market[idx[1L]]),
-              attr(fit@stan_data, "market_levels", exact = TRUE))
-  mky <- fit@stan_data$market_year_idx[idx[1L]]
+  maps <- .fitted_observation_maps(fit)
   list(data = d[idx, , drop = FALSE], idx = idx,
        market = as.character(d$market[idx[1L]]),
-       year = as.character(d$year[idx[1L]]), market_index = mm,
-       market_year_index = as.integer(mky))
+       year = as.character(d$year[idx[1L]]),
+       market_index = maps$market[idx[1L]],
+       market_year_index = maps$market_year[idx[1L]])
 }
 
 .stack_bridge_sizes <- function(df, demand_model) {

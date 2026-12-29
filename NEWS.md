@@ -1,3 +1,7 @@
+# antitrustBayes 0.3.0.9008
+
+- Use the fitted market and market-year indices for counterfactuals and role draws, including numeric IDs and factors with custom levels. Rebuild saved role draw plans if their original indices differ from the fitted indices.
+
 # antitrustBayes 0.3.0.9007
 
 - Require CmdStanR 1.0.0 and use its build checks and saved-fit data interface.

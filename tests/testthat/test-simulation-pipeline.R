@@ -81,9 +81,11 @@ test_that("partial ownership preserves the other product of a repeated firm", {
 test_that("panel ownership follows local product labels across years and row orders", {
   data <- .pipeline_fit("simultaneous")@data
   data$product <- c("p1", "p2", "p3")
-  panel <- rbind(data, transform(data[3:1, ], year = "2"))
+  panel <- rbind(data, transform(data[3:1, ], year = "2",
+                                market_year_idx = 2L, market_year = "unit_1_2"))
   fit <- methods::new("BayesLogit", stanfit = NULL, data = panel,
-    stan_data = structure(list(), model_spec_version = .antitrust_bayes_model_spec_version),
+    stan_data = structure(list(market_year_idx = rep(1:2, each = 3L)),
+                          model_spec_version = .antitrust_bayes_model_spec_version),
     supply_model = 1L, market_side = "output", demand_model = "logit", price_sd = 1,
     metadata = list(structure = "simultaneous", inference = "hmc"))
   testthat::local_mocked_bindings(.posterior_extract = function(...) {
