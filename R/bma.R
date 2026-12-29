@@ -954,7 +954,7 @@ bayes_avg <- function(sims, weights, n_draws = 1000L) {
     pooled_sims[[mk]]    <- mk_sims
     pooled_ppre[[mk]]    <- mk_ppre
     pooled_ppost[[mk]]   <- mk_ppost
-    pooled_pchg[[mk]]    <- mk_ppost / mk_ppre - 1
+    pooled_pchg[[mk]]    <- .relative_price_change(mk_ppre, mk_ppost)$value
     pooled_spre[[mk]]    <- mk_spre
     pooled_spost[[mk]]   <- mk_spost
     pooled_labels[[mk]]  <- reference_labels

@@ -1,3 +1,8 @@
+# antitrustBayes 0.3.0.9009
+
+- Check the required anchors and likelihood substitutions when generating panel and sparse Stan kernels.
+- Preserve undefined relative price changes as missing values at a zero baseline rate in `bayes_avg()`.
+
 # antitrustBayes 0.3.0.9008
 
 - Use the fitted market and market-year indices for counterfactuals, role draws and ordered role summaries, including numeric IDs and factors with custom levels. Rebuild saved role draw plans if their original indices differ from the fitted indices.

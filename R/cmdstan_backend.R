@@ -33,52 +33,91 @@
   normalizePath(path, mustWork = TRUE)
 }
 
+.check_stan_kernel_matches <- function(kernel, anchor, actual, expected) {
+  if (actual != expected) {
+    stop("Cannot generate Stan kernel '", kernel, "': expected ", expected,
+         " match(es) for '", anchor, "' but found ", actual, ".", call. = FALSE)
+  }
+}
+
+.stan_kernel_anchor <- function(lines, kernel, anchor) {
+  at <- which(lines == anchor)
+  .check_stan_kernel_matches(kernel, anchor, length(at), 1L)
+  at
+}
+
 # Compose a separately identified kernel, sharing the exact declarations, priors
 # and generated quantities of the generic kernel. Its original source is also
 # the evidence reference for saved fits, so it stays byte-for-byte intact.
 .balanced_panel_kernel_file <- function(base_source) {
+  kernel <- "logit_stackelberg_panel"
   base <- readLines(base_source, warn = FALSE)
   likelihood <- readLines(file.path(dirname(base_source), "include",
     "balanced_panel_likelihood.stan"), warn = FALSE)
-  transformed_data <- which(base == "transformed data {")
-  likelihood_start <- which(trimws(base) == "// The share likelihood is common across all ordered-k states.") - 1L
-  quantities <- which(base == "generated quantities {")
-  if (length(transformed_data) != 1L || length(likelihood_start) != 1L || length(quantities) != 1L ||
-      !identical(trimws(base[likelihood_start]), "if (share_basis == 2) {") ||
-      transformed_data >= likelihood_start || likelihood_start >= quantities)
-    stop("Cannot locate the ordered-k kernel's shared blocks.")
+  transformed_data <- .stan_kernel_anchor(base, kernel, "transformed data {")
+  model <- .stan_kernel_anchor(base, kernel, "model {")
+  likelihood_start <- .stan_kernel_anchor(trimws(base), kernel,
+    "// The share likelihood is common across all ordered-k states.") - 1L
+  quantities <- .stan_kernel_anchor(base, kernel, "generated quantities {")
+  if (transformed_data >= model || model >= likelihood_start ||
+      likelihood_start >= quantities ||
+      !identical(trimws(base[likelihood_start]), "if (share_basis == 2) {")) {
+    stop("Cannot locate the shared blocks in Stan kernel '", kernel, "'.",
+         call. = FALSE)
+  }
   code <- c(base[seq_len(transformed_data)], "  array[N_firm_mky] int panel_firm_obs;",
     "  for (i in 1:N) panel_firm_obs[obs_to_firm_mky[i]] = i;",
     base[(transformed_data + 1L):(likelihood_start - 1L)], likelihood, "}", "",
     base[quantities:length(base)])
-  .write_generated_kernel("logit_stackelberg_panel", code)
+  .write_generated_kernel(kernel, code)
 }
 
 # Keep previously sealed sources available. Panel calculations use the original local or
 # global quality coordinates and preserve the period-only reporting contract.
 .relative_panel_kernel_file <- function(kernel, source, includes) {
   lines <- readLines(source, warn = FALSE)
-  insert <- function(anchor, addition, after = FALSE) {
-    at <- which(lines == anchor)
-    if (length(at) != 1L) stop("Missing or ambiguous panel kernel anchor: ", anchor)
-    lines <<- append(lines, addition, after = at - as.integer(!after))
+  function_anchor <- .stan_kernel_anchor(lines, kernel, "  real bounded_inv_logit(real eta) {")
+  transformed_data <- .stan_kernel_anchor(lines, kernel, "transformed data {")
+  parameters <- .stan_kernel_anchor(lines, kernel, "parameters {")
+  end <- which(lines == "}" & seq_along(lines) > transformed_data &
+    seq_along(lines) < parameters)
+  .check_stan_kernel_matches(kernel, "transformed data closing brace", length(end), 1L)
+  if (function_anchor >= transformed_data) {
+    stop("Cannot locate the functions block in Stan kernel '", kernel, "'.",
+         call. = FALSE)
   }
-  insert("  real bounded_inv_logit(real eta) {",
-         readLines(file.path(includes, "relative_panel_functions.stan")))
-  insert("transformed data {", c(
-    "  array[N_market] int market_panel;", "  int global_panel = 0;"), after = TRUE)
-  end <- max(which(lines == "}" & seq_along(lines) < match("parameters {", lines)))
-  lines <- append(lines, readLines(file.path(includes, "relative_panel_design.stan")), after = end - 1L)
-  lines <- sub("relative_local_gaussian_logpdf(relative_base_resid, relative_base_var,",
-    "panel_local_gaussian_logpdf(market_panel[m] > 0, relative_base_resid, relative_base_var,", lines, fixed = TRUE)
-  lines <- sub("relative_local_gaussian_logpdf(relative_cond_resid, relative_cond_var,",
-    "panel_local_gaussian_logpdf(market_panel[m] == 2, relative_cond_resid, relative_cond_var,", lines, fixed = TRUE)
-  lines <- sub("score[kk] += relative_gaussian_logpdf(",
-    "score[kk] += panel_gaussian_logpdf(market_panel[m] == 2,", lines, fixed = TRUE)
-  lines <- sub("relative_share_ll = relative_gaussian_logpdf(",
-    "relative_share_ll = panel_gaussian_logpdf(global_panel > 0,", lines, fixed = TRUE)
-  lines <- sub("relative_margin_ll + relative_gaussian_logpdf(",
-    "relative_margin_ll + panel_gaussian_logpdf(global_panel == 2,", lines, fixed = TRUE)
+  # Insert from the bottom so earlier anchor indices stay valid.
+  lines <- append(lines, readLines(file.path(includes, "relative_panel_design.stan")),
+                  after = end - 1L)
+  lines <- append(lines, c("  array[N_market] int market_panel;",
+                          "  int global_panel = 0;"), after = transformed_data)
+  lines <- append(lines, readLines(file.path(includes, "relative_panel_functions.stan")),
+                  after = function_anchor - 1L)
+
+  # Each row counts the model and generated-quantities sites in patch order.
+  # The balanced ordered model implements its likelihood in a separate block.
+  expected <- switch(kernel,
+    logit_supply_relative_panel = , ces_supply_relative_panel = c(1L, 2L, 0L, 1L, 2L),
+    logit_stackelberg_relative_panel = , ces_stackelberg_relative_panel = c(2L, 0L, 2L, 2L, 0L),
+    logit_ordered_panel = c(1L, 0L, 1L, 1L, 0L),
+    stop("Unknown relative-panel Stan kernel: ", kernel, call. = FALSE)
+  )
+  replace <- function(pattern, replacement, expected_count) {
+    hits <- gregexpr(pattern, lines, fixed = TRUE)
+    actual <- sum(lengths(regmatches(lines, hits)))
+    .check_stan_kernel_matches(kernel, pattern, actual, expected_count)
+    lines <<- gsub(pattern, replacement, lines, fixed = TRUE)
+  }
+  replace("relative_local_gaussian_logpdf(relative_base_resid, relative_base_var,",
+    "panel_local_gaussian_logpdf(market_panel[m] > 0, relative_base_resid, relative_base_var,", expected[1L])
+  replace("relative_local_gaussian_logpdf(relative_cond_resid, relative_cond_var,",
+    "panel_local_gaussian_logpdf(market_panel[m] == 2, relative_cond_resid, relative_cond_var,", expected[2L])
+  replace("score[kk] += relative_gaussian_logpdf(",
+    "score[kk] += panel_gaussian_logpdf(market_panel[m] == 2,", expected[3L])
+  replace("relative_share_ll = relative_gaussian_logpdf(",
+    "relative_share_ll = panel_gaussian_logpdf(global_panel > 0,", expected[4L])
+  replace("relative_margin_ll + relative_gaussian_logpdf(",
+    "relative_margin_ll + panel_gaussian_logpdf(global_panel == 2,", expected[5L])
   .write_generated_kernel(kernel, lines)
 }
 
@@ -95,12 +134,13 @@
 # declared support, including zero probabilities and their component scores.
 .sparse_ordered_kernel_file <- function(kernel, source) {
   lines <- readLines(source, warn = FALSE)
-  model <- match("model {", lines)
-  quantities <- match("generated quantities {", lines)
+  model <- .stan_kernel_anchor(lines, kernel, "model {")
+  quantities <- .stan_kernel_anchor(lines, kernel, "generated quantities {")
+  loop <- "int k = partition_component_k[cc];"
   starts <- which(seq_along(lines) > model & seq_along(lines) < quantities &
-    trimws(lines) == "int k = partition_component_k[cc];")
+    trimws(lines) == loop)
   expected <- if (kernel == "logit_ordered_panel_sparse") 1L else 2L
-  if (length(starts) != expected) stop("Cannot locate ordered-k likelihood loops in ", kernel)
+  .check_stan_kernel_matches(kernel, loop, length(starts), expected)
   for (at in rev(starts)) {
     indent <- sub("int k =.*$", "", lines[at])
     guard <- paste0(indent, c("if (partition_prior_probability[cc] == 0) {",
