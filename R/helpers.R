@@ -481,9 +481,12 @@ safe_sd <- function(x, floor = 1e-8) {
     market <- rep.int(1L, length(group))
   }
   market <- as.integer(market); group <- as.integer(group)
-  market_levels <- attr(sd, "market_levels", exact = TRUE) %||%
-    fit@metadata$market_levels %||% if ("market" %in% names(fit@data))
-      sort(unique(as.character(fit@data$market))) else "unit_1"
+  market_levels <- if (identical(scope, "market")) {
+    .fitted_market_labels(fit, market)
+  } else {
+    attr(sd, "market_levels", exact = TRUE) %||% fit@metadata$market_levels %||%
+      if ("market" %in% names(fit@data)) sort(unique(as.character(fit@data$market))) else "unit_1"
+  }
   group_levels <- attr(sd, "group_levels", exact = TRUE) %||%
     fit@metadata$group_levels %||% sort(unique(as.character(fit@data$group)))
   .build_quality_incidence(
@@ -492,6 +495,61 @@ safe_sd <- function(x, floor = 1e-8) {
     group_levels = as.character(group_levels), quality_scope = scope,
     margin_idx = as.integer(sd$margin_idx %||% integer())
   )
+}
+
+.quality_market_observation_index <- function(stan_data, incidence, n_obs) {
+  if (!is.null(stan_data[["market"]])) return(as.integer(stan_data[["market"]]))
+  if (is.null(incidence$market_obs_order)) return(integer())
+  # Older fits can retain the observation ordering in contiguous market blocks.
+  out <- integer(n_obs)
+  for (m in seq_along(incidence$market_obs_n)) {
+    n_m <- as.integer(incidence$market_obs_n[[m]])
+    if (!n_m) next
+    first <- as.integer(incidence$market_obs_start[[m]])
+    last <- first + n_m - 1L
+    out[incidence$market_obs_order[first:last]] <- m
+  }
+  out
+}
+
+.fitted_market_labels <- function(fit, index, n_market = fit@stan_data[["N_market"]]) {
+  saved <- attr(fit@stan_data, "market_levels", exact = TRUE) %||%
+    fit@metadata[["market_levels"]]
+  observed <- as.character(fit@data[["market"]])
+  if (is.null(n_market)) {
+    n_market <- if (!is.null(saved)) length(saved) else max(1L, index)
+  }
+  if (length(n_market) != 1L || !is.finite(n_market) || n_market < 1L ||
+      n_market != floor(n_market)) {
+    stop("The fitted market count is malformed.", call. = FALSE)
+  }
+  codes <- seq_len(n_market)
+  if (length(observed)) {
+    if (length(index) == length(observed)) {
+      pairs <- unique(data.frame(index = index, label = observed))
+      if (nrow(pairs) != n_market || !setequal(pairs$index, codes)) {
+        stop("Cannot recover unambiguous fitted market labels.", call. = FALSE)
+      }
+      recovered <- pairs$label[match(codes, pairs$index)]
+    } else if (n_market == 1L && length(unique(observed)) == 1L) {
+      recovered <- unique(observed)
+    } else if (is.null(saved)) {
+      stop("Cannot recover unambiguous fitted market labels.", call. = FALSE)
+    } else {
+      recovered <- as.character(saved)
+    }
+    if (!is.null(saved) && !identical(as.character(saved), recovered)) {
+      stop("Fitted market labels disagree with the observation map.", call. = FALSE)
+    }
+    labels <- recovered
+  } else {
+    labels <- if (is.null(saved)) as.character(codes) else as.character(saved)
+  }
+  if (length(labels) != n_market || anyNA(labels) ||
+      any(!nzchar(labels)) || anyDuplicated(labels)) {
+    stop("The fitted market labels are malformed.", call. = FALSE)
+  }
+  labels
 }
 
 ## Stack data historically carries the same market observation CSR used by

@@ -88,21 +88,6 @@
   stop("Unable to resolve the fitted quality parameterization.", call. = FALSE)
 }
 
-.lq_market_labels <- function(fit) {
-  if (methods::is(fit, "BayesSpecifiedFit")) return(character())
-  labels <- attr(fit@stan_data, "market_levels", exact = TRUE) %||%
-    fit@metadata$market_levels %||%
-    if ("market" %in% names(fit@data))
-      sort(unique(as.character(fit@data$market))) else character()
-  labels <- as.character(labels)
-  n_market <- as.integer(fit@stan_data$N_market %||% length(labels))
-  if (length(labels) != n_market || !length(labels) || anyNA(labels) ||
-      any(!nzchar(labels)) || anyDuplicated(labels)) {
-    stop("The fitted market-level map is malformed.", call. = FALSE)
-  }
-  labels
-}
-
 .lq_draw_count <- function(fit, draws = NULL) {
   if (methods::is(fit, "BayesSpecifiedFit")) return(as.integer(fit@params$n_draws))
   if (is.null(draws)) draws <- .posterior_extract(fit, "simulation")
@@ -698,7 +683,8 @@ posterior_policy_draws <- function(fit, n_draws = NULL, seed = NULL,
   }
   intercept_mode <- .market_intercept_parameterization_from_fit(fit)
   if (identical(intercept_mode, "collapsed")) {
-    market_labels <- .lq_market_labels(fit)
+    market <- .quality_market_observation_index(fit@stan_data, incidence, nrow(fit@data))
+    market_labels <- .fitted_market_labels(fit, market)
     if (!is.matrix(plan$market_intercept_draws) ||
         nrow(plan$market_intercept_draws) != length(di) ||
         ncol(plan$market_intercept_draws) != length(market_labels) ||

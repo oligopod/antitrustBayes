@@ -1,6 +1,7 @@
 # antitrustBayes 0.3.0.9008
 
 - Use the fitted market and market-year indices for counterfactuals, role draws and ordered role summaries, including numeric IDs and factors with custom levels. Rebuild saved role draw plans if their original indices differ from the fitted indices.
+- Recover market labels for collapsed intercept draws and policy plans from fitted observation codes when saved label levels are missing.
 - Keep requested draw positions in posterior elasticity, diversion, compensating variation and hypothetical monopolist results. Report draw IDs, valid counts and failure reasons in result attributes. Elasticity and diversion preserve the pre- and post-policy lineups when all draws fail and the policy specifies those lineups.
 
 # antitrustBayes 0.3.0.9007
