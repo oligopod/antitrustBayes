@@ -33,8 +33,10 @@ leaves rates unchanged.
 
 These are forecasts for an unconsummated merger. They come from @conduct,
 Tables 6 and 10. The guide reads the paper's saved estimates locally.
-**Building it runs no estimation or bridge sampling.** The optional code
-below uses the current package and needs [CmdStan and a C++ toolchain](https://github.com/oligopod/antitrustBayes#installation).
+**Building it runs no estimation or bridge sampling.** The
+`cmdstanr` R package is required even for the supplied-parameter workflow.
+The optional estimation code also needs [CmdStan and a C++ toolchain](https://github.com/oligopod/antitrustBayes#which-model-fits-the-evidence).
+Install `Rcpp` for the CmdStanR model methods used in bridge sampling.
 
 ## Estimate one game first
 
@@ -134,7 +136,12 @@ quantile(effects(bertrand), c(.025, .5, .975))
 The saved Bertrand draws give a central 95% interval from **−20.50% to
 −12.50%**. A lower rate hurts depositors. These numbers are relative
 changes in the citywide index. A 16% reduction from a 1% annual rate would
-bring it to 0.84%. The real-rate domain keeps finite negative equilibrium
+bring it to 0.84%, a decline of 16 basis points. At a different starting
+rate, the same percentage decline means a different loss in basis points.
+For [merger_decision()](https://oligopod.github.io/antitrustBayes/reference/merger_decision.html)
+and [decision_regret()](https://oligopod.github.io/antitrustBayes/reference/decision_regret.html),
+express a rate cut as positive harm in the same units as the threshold.
+The real-rate domain keeps finite negative equilibrium
 rates in eligible games.
 
 Before averaging, inspect `simulation_diagnostics()` for each game and use its

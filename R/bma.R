@@ -257,17 +257,15 @@ validate_comparison_contract <- function(fits) {
 #' LOO clusters must contain whole partition units; observation LOO and period
 #' LOO with a market-shared count are unsupported for fringe and Stackelberg.
 #'
-#' CmdStanR and Nutpie HMC fits may be mixed in the same comparison. Each fit
-#' must independently satisfy its scientific, source, data and normalized-target
-#' contracts. Backend, adaptation, controls and diagnostics are retained in
-#' \code{attr(result, "backend_metadata")}; they do not define the model or
-#' impose R-hat, ESS or divergence thresholds on computation.
-#' Nutpie evidence requires the optional \pkg{bridgestan} R client. A verified
-#' saved library is used when available; otherwise the exact matching installed
-#' Stan source and saved data are reconstructed through the compatible optional
-#' toolchain in the external cache. Rebuilt artifact provenance is returned in
-#' \code{attr(result, "bridge_context_info")} without changing saved fit metadata.
+#' @section Requirements for bridge sampling:
+#' You can compare CmdStanR and Nutpie HMC fits when they use compatible
+#' data and likelihoods. For CmdStanR, install \pkg{Rcpp} so the model
+#' methods can evaluate the log density. For Nutpie, install the optional
+#' \pkg{bridgestan} client. Rebuilding a missing library requires the same
+#' Stan source and saved data. The result records backend information in
+#' \code{backend_metadata} and reconstruction details in \code{bridge_context_info}.
 #'
+#' @section Assessing reliability:
 #' A finite estimate remains available if another numerical repetition fails.
 #' The result reports point-evidence availability separately from requested and
 #' completed repetitions. No posterior probabilities are formed if any
@@ -279,16 +277,21 @@ validate_comparison_contract <- function(fits) {
 #' LOO/WAIC remains unavailable for collapsed quality fits.
 #'
 #' @examples
-#' \donttest{
-#' # fit1 <- bayes_est(..., supply_model = "bertrand")
-#' # fit2 <- bayes_est(..., supply_model = "cournot")
-#' # bayes_compare(Bertrand = fit1, Cournot = fit2)
-#' # bayes_compare(Cournot = fit2, Bertrand = fit1,
-#' #               prior_weights = c(Bertrand = 0.3, Cournot = 0.7))
-#' # bayes_compare(Bertrand = fit1, Cournot = fit2, bridge = FALSE)
-#' # bayes_compare(fit_stack, restrictions = list(k1 = 1L, k2 = 2L,
-#' #                                                k3_to_5 = 3:5),
-#' #               reference = "k2")
+#' \dontrun{
+#' # Requires CmdStan, a C++ toolchain and Rcpp. Keep the bank data
+#' # and demand model fixed and change how banks compete.
+#' data(pnb, package = "antitrust")
+#' estimate <- function(game) {
+#'   bayes_est(prices = pnb$prices, quantities = pnb$quantities,
+#'     margins = pnb$margins, market = rep("PNB", nrow(pnb)),
+#'     group = pnb$ownerPre, market_side = "input",
+#'     demand_model = "logit", supply_model = game)
+#' }
+#' price <- estimate("bertrand")
+#' quantity <- estimate("cournot")
+#' lapply(list(price, quantity), function(fit) posterior_diagnostics(fit)$chains)
+#' comparison <- bayes_compare(Bertrand = price, Cournot = quantity)
+#' comparison[, c("model", "logml", "logml_sd", "numerical_status")]
 #' }
 #'
 #' @export

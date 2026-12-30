@@ -66,12 +66,14 @@ which use a different outside share and fit the rate sensitivity.
 
 ## Which model fits the evidence?
 
-The paper uses a combined residual and anchors simulations to observed
-shares. New Gaussian fits separate demand shocks from measurement error
+Charles Taragin’s working paper [Conduct Learning, Limited Evidence, and the
+Effects of Mergers and Tariffs](https://github.com/luciu5/mergerBayes/tree/ca3820039e63121473316b6f3a4e53a4d5263657)
+combines demand shocks and measurement error in one residual and anchors
+simulations to observed shares. New Gaussian fits separate demand shocks from measurement error
 and default to a baseline based on estimated quality. Changing the residual
 model requires a new fit. To follow the paper’s choices on the example
 data, first [set up CmdStan](https://mc-stan.org/cmdstanr/) 2.37.0 or later
-and a C++ toolchain. Install `Rcpp` for bridge sampling.
+and a C++ toolchain.
 
 ```r
 estimated_fit <- bayes_est(
@@ -88,12 +90,25 @@ posterior_diagnostics(estimated_fit)$chains
 Check sampling diagnostics before simulating. Use
 `demand_anchoring = "observed"` in `simulate()` for the paper’s baseline.
 Inspect failed simulations before averaging predictions across models.
+For marginal likelihoods, `bayes_compare()` uses CmdStanR’s model methods
+on CmdStan fits. Install `Rcpp` before that bridge-sampling step.
 
 [From estimates to a merger forecast](vignettes/posterior-workflow.Rmd) · [What additional banking records reveal](vignettes/information-sets.Rmd)
 
+## When would a rate cut warrant a challenge?
+
+[merger_decision()](https://oligopod.github.io/antitrustBayes/reference/merger_decision.html)
+weighs the costs of challenging a harmless merger and clearing a harmful one.
+[decision_regret()](https://oligopod.github.io/antitrustBayes/reference/decision_regret.html)
+compares that choice with what you would do if the true effect were known.
+Both functions take harm in the units you choose. For a depositor, a
+fall from 1% to 0.84% is a 16% relative decline and a loss of 16 basis
+points. Reverse the sign of each rate change and express the threshold in the same units.
+
 ## Check the results
 
-The published examples include both supplied parameters and stored estimates. The [replication guide](doc/replication.md)
+The guides identify which examples use supplied parameters and which
+read stored estimates. The [replication guide](doc/replication.md)
 explains how to verify the saved results without sampling.
 
 [Estimation reference](doc/estimation_reference.md) · [Validation evidence](doc/README.md) · [Release notes](NEWS.md) · [Report a bug](https://github.com/oligopod/antitrustBayes/issues/new?template=bug_report.yml)

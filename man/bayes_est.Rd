@@ -134,18 +134,10 @@ invalid for Gaussian residuals.}
 (default) or \code{"sampled"}; collapsed quality integrates Gaussian
 group effects. Relative shares also support market residual scales.}
 
-\item{quality_scale_parameterization}{Sampler coordinates for the Gaussian
-share-noise and quality scales. \code{"legacy"} (default) preserves the
-historical coordinates. \code{"total_fraction"} is an exact experimental
-total-scale/variance-fraction rotation available with Gaussian shares,
-collapsed quality, and a common residual scale. In that mode the raw Stan
-fields \code{sigma_b_strat} and \code{log_sigma_share} are sampler
-coordinates; use \code{sigma_b_strat_economic} and \code{sigma_share} for
-the reconstructed economic scales.
-In the demand-shock model these sampler coordinates rotate persistent
-quality and demand-shock scales; \code{sigma_share} includes independent
-measurement variance as well. \code{sigma_demand_shock} is the recovered
-period-demand SD.}
+\item{quality_scale_parameterization}{Keep \code{"legacy"} (default)
+for the original sampler coordinates. Experimental \code{"total_fraction"}
+requires Gaussian shares, collapsed quality and a common residual scale.
+See Sampler coordinates for interpreting the draws.}
 
 \item{market_intercept_parameterization}{For \code{share_basis = "absolute"},
 \code{NULL} resolves to \code{"sampled"}; \code{"collapsed"} integrates
@@ -231,7 +223,7 @@ the input data after factor encoding.}
 \code{"tight"}, or \code{"diffuse"}. User-supplied \code{priors}
 override individual entries in the selected manifest.}
 
-\item{priors}{Named list of prior hyperparameters. See Details.}
+\item{priors}{Named list of prior hyperparameters. See Prior settings.}
 
 \item{likelihood}{Which likelihood block to fit: \code{"joint"} (default),
 \code{"share"}, or \code{"margin"}. Share-only fits permit an exact
@@ -368,7 +360,8 @@ To estimate demand and supply from prices, quantities and margins,
 and one of five supply models. It jointly estimates price sensitivity,
 mean valuations, outside share and supply parameters.
 
-To run the default sampler, set up \code{cmdstanr} 1.0.0 or later, CmdStan
+Installing this package requires the R package \code{cmdstanr} 1.0.0 or later,
+even when you supply parameters. The default sampler also needs CmdStan
 2.37.0 or later and a C++ toolchain. See the
 \href{https://oligopod.github.io/antitrustBayes/#which-model-fits-the-evidence}{setup instructions}
 and the \href{https://oligopod.github.io/antitrustBayes/articles/posterior-workflow.html}{estimation walkthrough}
@@ -378,15 +371,11 @@ for model comparisons and diagnostic checks.
 New fits default to Gaussian share and margin residuals with collapsed,
 market-scoped quality and active residual correlation when both equations
 are present. Student-t residuals, sampled quality, and global quality remain
-available by setting the corresponding arguments explicitly. Collapsed fits
-support normalized bridge evidence under either backend through
-\code{\link{bayes_compare}}. Nutpie evidence additionally requires the
-optional \pkg{bridgestan} R client and a compatible target library. If the
-saved library is unavailable, its target can be reconstructed from the
-exact matching installed Stan source and saved data in the external cache.
-Sampler diagnostics remain available for review and do not act as evidence
-permissions. Collapsed fits' observation-level predictive arrays remain
-unavailable for LOO/WAIC.
+available by setting the corresponding arguments explicitly.
+For collapsed quality, use \code{\link{bayes_compare}} to compare marginal
+likelihoods. Observation-level LOO and WAIC are unavailable for those fits.
+}
+\section{Demand and competition}{
 
 Two demand models are supported:
 \describe{
@@ -410,6 +399,9 @@ Five supply models are supported:
 \item{5. \code{"bargaining"}}{Nash bargaining with an estimated
 buyer-side bargaining weight.}
 }
+}
+
+\section{Prior settings}{
 
 The default prior on the standardized price coefficient is fixed at
 \eqn{N(0,1)} on the log scale and does not use the estimation sample.
@@ -489,6 +481,17 @@ uniform on this interval; beta shape parameters provide a high-power
 sensitivity specification.}
 }
 }
+
+\section{Sampler coordinates}{
+
+With \code{"total_fraction"}, the sampler works with a total scale
+and a variance fraction. The raw Stan fields \code{sigma_b_strat} and
+\code{log_sigma_share} are coordinates for sampling. Read
+\code{sigma_b_strat_economic} for persistent quality and \code{sigma_share}
+for share noise. In the demand-shock model, the latter includes measurement
+error. Use \code{sigma_demand_shock} for the period demand shock alone.
+}
+
 \examples{
 \donttest{
 # Philadelphia National Bank example (single market, 39 banks)
