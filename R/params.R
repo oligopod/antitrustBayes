@@ -28,9 +28,9 @@
 #'   \code{supply_model = 5}. Default \code{0}.
 #' @param cutoff_share Posterior fringe-cutoff share. Default \code{0}.
 #' @param cutoff_scale Fringe-cutoff logistic scale. Default \code{0.2}.
-#' @param use_cutoff Whether the posterior fringe cutoff applies. Default
-#'   \code{FALSE}; set \code{TRUE} together with a nonzero \code{cutoff_share}
-#'   to activate it.
+#' @param use_cutoff Whether the posterior fringe cutoff applies. Defaults to
+#'   \code{FALSE} without a structure. With \code{structure = "fringe"} and
+#'   \code{partition_prior = "cutoff"} the smooth cutoff is automatic.
 #' @param supply_model Integer 1-5 identifying the conduct model (see
 #'   \code{\link{bayes_sim}}).
 #' @param structure Supply structure: \code{"simultaneous"},
@@ -162,7 +162,7 @@ bayes_params <- function(alpha = NULL, gamma = NULL, s0,
     bargaining_power = bargaining_power,
     cutoff_share = cutoff_share,
     cutoff_scale = cutoff_scale,
-    use_cutoff = isTRUE(use_cutoff),
+    use_cutoff = if (partition_prior == "cutoff") resolved_structure$cutoff else isTRUE(use_cutoff),
     supply_model = as.integer(supply_model),
     structure = resolved_structure$name,
     structure_code = as.integer(resolved_structure$code),

@@ -466,6 +466,13 @@ NULL
                                 price_domain = NULL,
                                 allow_experimental = FALSE, ..., .call) {
   .cmdstan_require_policy_inference(object, allow_experimental)
+  if (methods::is(object, "BayesSpecifiedFit") &&
+      identical(object@metadata$structure, "fringe") &&
+      identical(object@metadata$partition_prior, "cutoff") &&
+      !isTRUE(object@params$use_cutoff)) {
+    stop("Supplied smooth-fringe fit has a disabled cutoff. ",
+         "Rebuild with bayes_params() and bayes_specify().")
+  }
   price_domain <- .validate_simulation_price_domain(object, price_domain)
   if (!is.null(.native_ordered_structure(object))) {
     .require_real_rate_coordination(price_domain, object@supply_model)

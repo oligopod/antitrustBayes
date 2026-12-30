@@ -12,9 +12,13 @@ test_that("explicit smooth fringe uses the same cutoff in summaries and simulati
     p <- do.call(bayes_params, args)
     fit <- bayes_specify(p, m)
     summary <- bayes_cutoff_summary(fit)$by_market_year
-    expect_equal(unname(summary$smooth_role_probability[[1L]][1L]), .5)
+    expect_equal(unname(sort(summary$smooth_role_probability[[1L]])),
+                 c(.5, .5, stats::plogis(.25 / .2)))
     run <- function(f) simulate(f, antitrust::counterfactual(costs = c(a = -.03)),
                                 mc.cores = 1L, demand_anchoring = "observed")
+    stale <- fit
+    stale@params$use_cutoff <- FALSE
+    expect_error(run(stale), "Rebuild")
     out <- run(fit)
     expect_equal(as.integer(out@n_valid), 1L)
     obj <- out@sims[[1L]][[1L]]

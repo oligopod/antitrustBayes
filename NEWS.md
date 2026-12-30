@@ -1,3 +1,7 @@
+# antitrustBayes 0.3.0.9011
+
+- Activate the smooth cutoff when `bayes_params()` specifies a fringe with `partition_prior = "cutoff"`. Rebuild previously saved supplied fits with a disabled cutoff before simulation.
+
 # antitrustBayes 0.3.0.9010
 
 - Match named `prior_weights` in `bayes_compare()` to the explicit fit labels. Supply a unique label for each fit and each weight. Unnamed weights follow the order of fits.
