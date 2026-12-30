@@ -49,6 +49,12 @@ baseline and outcome. Equilibrium checks retain all stages. Only
 \code{pass} means that a check passed. A stored solution can fail a
 check or have an undefined price index. Inspect \code{category} for
 price-domain violations. A permitted negative input rate is not a failure.
+For smooth fringe and custom Logit bargaining, \code{conduct_margin}
+compares each active price-cost gap with the custom level margin in the
+appropriate market direction. The absolute difference is divided by the
+largest of one, absolute price and absolute marginal cost. A passing check
+establishes agreement with the margin equation within tolerance. Full
+checks report curvature as unavailable for these models.
 }
 \examples{
 m <- bayes_market(prices = c(1.1, 1.2, 1.3), quantities = c(40, 30, 20),

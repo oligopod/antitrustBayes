@@ -10,6 +10,18 @@
 #' \code{bayes_sim()} is retained as a convenience wrapper around this S4
 #' method. New code may call \code{simulate()} directly.
 #'
+#' For custom Logit bargaining and smooth-fringe CES bargaining, supply a
+#' common power in \code{[0, 1)} repeated once per product, for example
+#' \code{counterfactual(bargaining = rep(0.4, 3))} for three products.
+#' The changed power persists in later steps. These models use one power per
+#' draw. A vector of unequal powers has no corresponding margin equation.
+#'
+#' Smooth-fringe conduct and custom Logit bargaining support cost, ownership
+#' and exit changes. The upstream entry, quality and product combination
+#' transformations do not support these custom classes. Inspect failed draws
+#' with \code{\link{simulation_diagnostics}}. A quality change in a policy is
+#' distinct from anchoring baseline demand to latent quality.
+#'
 #' @param object,fit A \code{BayesFit}: either a Stan-estimated
 #'   \code{BayesLogit} from \code{bayes_est()} or a fit created by
 #'   \code{bayes_specify()}.
@@ -439,6 +451,20 @@ NULL
     fit <- latent$fit
   }
   context$stage <- "scenario_construction"
+  if (!is.null(fit@diagnostics$custom_economics) &&
+      methods::is(unit$scenario, "Counterfactual")) {
+    for (step in unit$scenario@steps) {
+      changes <- step@changes
+      unsupported <- intersect(names(changes), c("entry", "quality", "combine"))
+      if (length(unsupported)) {
+        stop("Custom Bayesian conduct cannot apply ", paste(unsupported, collapse = ", "),
+             ". The antitrust transformation does not support this margin equation.")
+      }
+      if (baseline@supply_model == 5L && !is.null(changes$bargaining)) {
+        .common_bargaining_power(changes$bargaining)
+      }
+    }
+  }
   args <- list(fit, unit$scenario)
   if (!methods::is(unit$scenario, "Counterfactual")) {
     args$mcDelta <- unit$mc_delta

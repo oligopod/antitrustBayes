@@ -112,6 +112,13 @@ setClass(
   )
 )
 
+# Only bargaining realizations carry antitrust's paired policy slots. The
+# parent classes continue to own the custom scalar-power margin equations.
+setClass("BayesBargainingLogit", contains = "BayesConductLogit",
+         slots = c(bargpowerPre = "numeric", bargpowerPost = "numeric"))
+setClass("BayesBargainingCES", contains = "BayesConductCES",
+         slots = c(bargpowerPre = "numeric", bargpowerPost = "numeric"))
+
 #' @title S4 Class for Bayesian Counterfactual Results
 #' @name BayesSim-class
 #' @aliases BayesSim

@@ -461,6 +461,10 @@ build_conduct_object <- function(params, draw_idx, market, ownerPre, ownerPost,
   }
   use_cutoff <- isTRUE(params$use_cutoff)
   cutoff_draw <- params$cutoff_share[draw_idx]
+  custom_bargaining <- params$supply_model == 5L && (!is_ces || use_cutoff)
+  if (custom_bargaining) {
+    class_name <- if (is_ces) "BayesBargainingCES" else "BayesBargainingLogit"
+  }
 
   obj <- withCallingHandlers(methods::new(
     class_name,
@@ -496,6 +500,10 @@ build_conduct_object <- function(params, draw_idx, market, ownerPre, ownerPost,
       tryInvokeRestart("muffleWarning")
     }
   })
+  if (custom_bargaining) {
+    obj@bargpowerPre <- rep(bargaining_draw, n_prod)
+    obj@bargpowerPost <- obj@bargpowerPre
+  }
   obj@slopes <- slopes
   obj@ownerPre <- antitrust::ownerToMatrix(obj, TRUE)
   obj@ownerPost <- antitrust::ownerToMatrix(obj, FALSE)
@@ -676,6 +684,9 @@ as_antitrust_fit <- function(object, spec = NULL, ...) {
     model <- object
     nprod <- length(model@prices)
     model@ownerPost <- model@ownerPre
+    if ("bargpowerPre" %in% methods::slotNames(model)) {
+      model@bargpowerPost <- model@bargpowerPre
+    }
     model@mcDelta <- rep(0, nprod)
     model@subset <- rep(TRUE, nprod)
     model@priceStart <- model@prices

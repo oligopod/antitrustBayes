@@ -20,7 +20,8 @@ execution and failure reporting. Named ownership vectors update products by
 label. See the [simulation regressions](../tests/testthat/test-simulation-pipeline.R)
 for panel selection, exact roles, ambiguous labels and failed draws.
 The [supplied-conduct tests](../tests/testthat/test-supplied-conduct.R) check
-smooth-fringe summaries against realized margins and simulated prices.
+smooth-fringe summaries against realized margins and simulated prices,
+common bargaining power along paths and draw-level policy restrictions.
 The [market-draw alignment regressions](../tests/testthat/test-market-draw-alignment.R)
 check fitted market and year indices against fixed-draw prices and role states.
 The [posterior method regressions](../tests/testthat/test-posterior-method-draws.R)

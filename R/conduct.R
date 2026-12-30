@@ -11,6 +11,24 @@ conduct_weight <- function(object, firm_share) {
   )
 }
 
+# A posterior draw supplies a single beta. Product-level policies can change
+# that common value, but there is no rule for pooling unequal powers by firm.
+.common_bargaining_power <- function(power) {
+  beta <- unique(power)
+  if (!is.numeric(beta) || length(beta) != 1L || !is.finite(beta) ||
+      beta < 0 || beta >= 1) {
+    stop("Custom Bayesian bargaining requires one common bargaining power in [0, 1).")
+  }
+  beta
+}
+
+.conduct_bargaining_power <- function(object, pre) {
+  if (!"bargpowerPre" %in% methods::slotNames(object)) {
+    return(.common_bargaining_power(object@bargaining_power))
+  }
+  .common_bargaining_power(if (pre) object@bargpowerPre else object@bargpowerPost)
+}
+
 conduct_state <- function(object, pre, revenue = FALSE) {
   nprod <- length(object@shares)
   if (pre) {
@@ -71,10 +89,7 @@ setMethod(
         w + (1 - w) * auction_conduct
       },
       "5" = {
-        beta <- object@bargaining_power
-        if (length(beta) != 1L || !is.finite(beta) || beta < 0 || beta >= 1) {
-          stop("Bargaining power must lie in [0, 1).")
-        }
+        beta <- .conduct_bargaining_power(object, pre)
         kappa <- beta / (1 - beta)
         barg_conduct <- (
           kappa * firm_share - (1 - firm_share) * log1p(-firm_share)
@@ -134,10 +149,7 @@ setMethod(
         w * gamma + (1 - w) * auction_inv
       },
       "5" = {
-        beta <- object@bargaining_power
-        if (length(beta) != 1L || !is.finite(beta) || beta < 0 || beta >= 1) {
-          stop("Bargaining power must lie in [0, 1).")
-        }
+        beta <- .conduct_bargaining_power(object, pre)
         bertrand_inv <- gamma - (gamma - 1) * firm_share
         w * gamma + (1 - w) * bertrand_inv / (1 - beta)
       },

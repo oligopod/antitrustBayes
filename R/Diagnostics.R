@@ -40,6 +40,12 @@ posterior_diagnostics <- function(fit, variables = NULL) {
 #' \code{pass} means that a check passed. A stored solution can fail a
 #' check or have an undefined price index. Inspect \code{category} for
 #' price-domain violations. A permitted negative input rate is not a failure.
+#' For smooth fringe and custom Logit bargaining, \code{conduct_margin}
+#' compares each active price-cost gap with the custom level margin in the
+#' appropriate market direction. The absolute difference is divided by the
+#' largest of one, absolute price and absolute marginal cost. A passing check
+#' establishes agreement with the margin equation within tolerance. Full
+#' checks report curvature as unavailable for these models.
 #' @examples
 #' m <- bayes_market(prices = c(1.1, 1.2, 1.3), quantities = c(40, 30, 20),
 #'   margins = c(.50, .40, .30), group = letters[1:3], outside_price = 1,
@@ -131,3 +137,44 @@ setMethod("checkEquilibrium", "BayesSim",
     })
     do.call(rbind, units)
   })
+
+# Registered antitrust diagnostics use exact model classes. Custom Bayesian
+# conduct instead checks the same level margin that its solver targets.
+.check_bayes_conduct <- function(object, level = c("basic", "full"), tolerance = 1e-6) {
+  level <- match.arg(level)
+  if (!is.numeric(tolerance) || length(tolerance) != 1L ||
+      !is.finite(tolerance) || tolerance <= 0) stop("Invalid tolerance")
+
+  check <- function(pre) {
+    stage <- if (pre) "pre" else "post"
+    row <- function(check, status, product = NA_character_, value = NA_real_, message = "") {
+      data.frame(stage, check, product, value, tolerance, status, message, row.names = NULL)
+    }
+    tryCatch({
+      active <- if (pre) attr(object, "antitrust_subset_pre", exact = TRUE) else object@subset
+      if (is.null(active)) active <- rep(TRUE, length(object@prices))
+      price <- (if (pre) object@pricePre else object@pricePost)[active]
+      cost <- (if (pre) object@mcPre else object@mcPost)[active]
+      if (!any(active) || any(!is.finite(c(price, cost)))) {
+        return(row("finite_solution", "fail", message = "Missing active prices or costs"))
+      }
+      if ((object@output || methods::is(object, "CES")) && any(price <= 0)) {
+        return(row("positive_prices", "fail"))
+      }
+      observed <- if (object@output) price - cost else cost - price
+      predicted <- antitrust::calcMargins(object, pre = pre, level = TRUE)[active]
+      residual <- abs(observed - predicted) / pmax(1, abs(price), abs(cost))
+      status <- ifelse(is.finite(residual) & residual <= tolerance, "pass", "fail")
+      rows <- row("conduct_margin", status, object@labels[active], residual)
+      if (level == "full") {
+        rows <- rbind(rows, row("curvature", "unavailable",
+          message = "The custom margin equation supplies no profit curvature check."))
+      }
+      rows
+    }, error = function(e) row("evaluation", "error", message = conditionMessage(e)))
+  }
+  rbind(check(TRUE), check(FALSE))
+}
+
+setMethod("checkEquilibrium", "BayesConductLogit", .check_bayes_conduct)
+setMethod("checkEquilibrium", "BayesConductCES", .check_bayes_conduct)

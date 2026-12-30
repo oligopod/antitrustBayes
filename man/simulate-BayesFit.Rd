@@ -166,6 +166,18 @@ A named ownership change identifies the affected products by their labels.
 \details{
 \code{bayes_sim()} is retained as a convenience wrapper around this S4
 method. New code may call \code{simulate()} directly.
+
+For custom Logit bargaining and smooth-fringe CES bargaining, supply a
+common power in \code{[0, 1)} repeated once per product, for example
+\code{counterfactual(bargaining = rep(0.4, 3))} for three products.
+The changed power persists in later steps. These models use one power per
+draw. A vector of unequal powers has no corresponding margin equation.
+
+Smooth-fringe conduct and custom Logit bargaining support cost, ownership
+and exit changes. The upstream entry, quality and product combination
+transformations do not support these custom classes. Inspect failed draws
+with \code{\link{simulation_diagnostics}}. A quality change in a policy is
+distinct from anchoring baseline demand to latent quality.
 }
 \examples{
 data(pnb, package = "antitrust")
