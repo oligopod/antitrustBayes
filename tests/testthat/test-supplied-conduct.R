@@ -104,3 +104,17 @@ test_that("incompatible custom policies identify the failed draw and reason", {
     }
   }
 })
+
+test_that("an exit drops the product from subsequent conduct checks", {
+  for (params in bargaining_draws()) {
+    fit <- bayes_specify(params, smooth_market())
+    exit <- antitrust::counterfactual(exit = "b")
+    path <- simulate(fit, antitrust::add_step(exit, bargaining = rep(.4, 3)),
+                     mc.cores = 1L)
+    last <- antitrust::final_result(path@sims[[1L]][[1L]])
+    checks <- antitrust::checkEquilibrium(last)
+    expect_true(all(checks$status == "pass"))
+    expect_setequal(checks$product, c("a", "c"))
+    expect_true(is.na(antitrust::calcMargins(last, pre = TRUE)[2L]))
+  }
+})

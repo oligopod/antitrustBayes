@@ -2,7 +2,7 @@
 
 - Activate the smooth cutoff when `bayes_params()` specifies a fringe with `partition_prior = "cutoff"`. Rebuild previously saved supplied fits with a disabled cutoff before simulation.
 - Support a common bargaining power change in custom Logit and smooth-fringe CES bargaining, including sequential policies. Explain unsupported product-level differences and entry, quality or combination requests in draw diagnostics.
-- Check active price-cost gaps against the custom margin equation on both sides of a counterfactual and at each step of a path.
+- Check active price-cost gaps against the custom margin equation on both sides of a counterfactual and at each step of a path. Keep exited products out of the next baseline portfolio.
 
 # antitrustBayes 0.3.0.9010
 

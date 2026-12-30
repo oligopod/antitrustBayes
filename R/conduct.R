@@ -34,7 +34,7 @@ conduct_state <- function(object, pre, revenue = FALSE) {
   if (pre) {
     owner <- object@ownerPre
     prices <- object@pricePre
-    subset <- rep(TRUE, nprod)
+    subset <- attr(object, "antitrust_subset_pre", exact = TRUE) %||% rep(TRUE, nprod)
   } else {
     owner <- object@ownerPost
     prices <- object@pricePost
@@ -46,7 +46,10 @@ conduct_state <- function(object, pre, revenue = FALSE) {
     pre = pre,
     revenue = revenue
   )
-  inside <- sum(shares, na.rm = TRUE)
+  # In a promoted Logit state an exited product can carry a missing price.
+  # It contributes no demand, including in its former owner's portfolio.
+  shares[!subset] <- 0
+  inside <- sum(shares)
   if (!is.finite(inside) || inside <= 0 || inside >= 1) {
     stop("Demand shares must imply a strictly positive inside and outside share.")
   }
