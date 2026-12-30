@@ -1,31 +1,16 @@
 # antitrustBayes
 
-How much does a merger prediction depend on what we assume about demand
-and competition? In the bank example below, the same observations imply a
-**16.03% decline in the deposit-rate index under Bertrand competition**
-and **no change under monopolistic competition**.
-
-`antitrustBayes` estimates demand and conduct from prices, quantities and
-margins. It uses [antitrust](https://github.com/oligopod/antitrust) and
-[coordination](https://github.com/oligopod/coordination) to simulate merger
-counterfactuals under competing models. Compare the distributions of price
-and welfare effects or average predictions using posterior model probabilities.
-
-This package accompanies Taragin (n.d.),
-[*Conduct Learning, Limited Evidence, and the Effects of Mergers and Tariffs*](https://github.com/luciu5/mergerBayes/blob/main/doc/mergerbayes.pdf).
-See [mergerBayes](https://github.com/luciu5/mergerBayes) for the manuscript,
-data construction, replication code and results.
-
-[Release notes](NEWS.md) · [Report a bug](https://github.com/oligopod/antitrustBayes/issues/new?template=bug_report.yml)
-
-The [replication guide](https://github.com/oligopod/antitrustBayes/blob/main/doc/replication.md) distinguishes the
-illustrative market, the paper's specification-14 results and current
-specification-15 estimation. It includes the pinned project revisions
-and the command to verify the banking exhibits without sampling.
+Would a bank merger lower deposit rates? How much does the answer depend on
+how banks compete? `antitrustBayes` uses prices, quantities and margins to
+estimate demand, compare models of competition and average merger predictions
+across models. You can also supply parameters to explore scenarios without
+estimating a model.
 
 ## Installation
 
-In a fresh R session, install from [R-universe](https://oligopod.r-universe.dev/packages).
+In a fresh session with R 4.1 or later, install from R-universe. Even the
+supplied-parameter example requires the R package `cmdstanr` 1.0.0 or later.
+Only the estimation example below needs a CmdStan installation.
 
 ```r
 install.packages("antitrustBayes", repos = c(
@@ -35,39 +20,12 @@ install.packages("antitrustBayes", repos = c(
 ))
 ```
 
-For GitHub development builds, use the [shared installer](https://github.com/oligopod/ioverse).
-It builds guides with Pandoc by default. Set `build_vignettes = FALSE` to skip them.
+## Would Philadelphia depositors earn less?
 
-```r
-source("https://raw.githubusercontent.com/oligopod/ioverse/main/tools/install_ioverse.R")
-install_ioverse("antitrustBayes")
-```
-
-CmdStanR 1.0.0 or later is required even for supplied draws. When upgrading
-an existing installation, update CmdStanR first in a fresh R session.
-
-```r
-install.packages("cmdstanr", repos = c("https://stan-dev.r-universe.dev", getOption("repos")))
-```
-
-The example below needs neither a CmdStan executable nor a C++ toolchain.
-The installer can omit local guides. To install the guides as well, make
-sure Pandoc is available (RStudio includes it), then rebuild the package
-in a fresh session after installing the dependencies above. The forced
-rebuild also covers an already installed copy of the same revision.
-
-```r
-install.packages(c("remotes", "knitr", "rmarkdown"))
-remotes::install_github("oligopod/antitrustBayes", build_vignettes = TRUE,
-                        force = TRUE, upgrade = "never")
-browseVignettes("antitrustBayes")
-```
-
-## Quick start
-
-The shared `antitrust::pnb` market contains 39 banks from the 1960 paper snapshot. Philadelphia National Bank and
-Girard Trust Corn Exchange Bank come under common ownership without cost
-savings. Banks buy deposits, so a lower rate hurts depositors.
+Suppose Philadelphia National Bank (PNB) buys Girard Trust. The merged bank
+keeps both deposit accounts and gets no cost savings. Use the 1960 snapshot
+of 39 banks and assume Logit demand with rate sensitivity 1 and an outside
+share of 1.5%. Change only how banks compete.
 
 ```r
 library(antitrustBayes)
@@ -93,72 +51,27 @@ round(vapply(c(Bertrand = 1L, Monopolistic = 2L), rate_change, numeric(1)), 2)
 #>        -16.03         0.00
 ```
 
-The Paasche index compares payments for the postmerger mix of deposits at
-the two sets of rates. A 16.03% decline is a **relative change** in the
-index. The example supplies Logit sensitivity and the outside share for
-illustration. Both workflows use annual interest per dollar of total
-deposits and the same operating markdowns. The paper estimates demand
-and averages across conduct models. Its estimates appear in the
-[posterior workflow](vignettes/posterior-workflow.Rmd).
+- **Bertrand competition.** The merged bank can cut one account’s rate and
+  keep business that switches to the other account. The citywide rate index
+  falls **16.03%**.
+- **Monopolistic competition.** Each account’s rate is set independently.
+  Changing ownership alone leaves rates unchanged.
 
-### Matching a fixed Logit model in antitrust
+The index compares interest payments for the same postmerger mix of
+deposits. A 16% decline turns a 1% rate into 0.84%. These illustrative
+predictions differ from the [account quality scenarios](https://oligopod.github.io/antitrust/reference/pnb.html),
+which use a different outside share and fit the rate sensitivity.
 
-For an output market, write `a` for the positive price sensitivity supplied
-to `bayes_params()`. In `antitrust::specify()` use `alpha = -a` and
-`meanval = log(shares / s0) + a * (prices - priceOutside)`, where
-`shares = (1 - s0) * quantities / sum(quantities)` and `s0 > 0`. Pass the
-same outside price and inside quantity to both models. Check that
-`calcShares()` reproduces the baseline shares before comparing predictions.
-Matching prices alone can hide a difference in the outside share.
+[Run the PNB example](vignettes/pnb-merger.Rmd) · [Distinguish models using margins](vignettes/supply-and-demand.Rmd)
 
-## Guides
+## Which model fits the evidence?
 
-Read the guides in order or start with the question you have. All four
-build without running Stan or bridge sampling.
-
-| Guide | Question |
-|:--|:--|
-| 1. [Simulating a bank merger](vignettes/pnb-merger.Rmd) | How does common ownership change the incentive to compete for deposits? |
-| 2. [Learning about firm conduct](vignettes/supply-and-demand.Rmd) | When can margins at small and large firms distinguish competing games? |
-| 3. [Estimating merger effects under model uncertainty](vignettes/posterior-workflow.Rmd) | How do posterior probabilities translate into a merger forecast? |
-| 4. [How much does additional information matter?](vignettes/information-sets.Rmd) | What changes when we add market history, other markets or both? |
-
-## From simulation to estimation
-
-`bayes_est()` learns about demand and conduct under a specified game.
-`bayes_compare()` compares the evidence across games. `bayes_weights()` and
-`bayes_avg()` let you carry uncertainty about conduct into a forecast. In
-the paper's banking application much of the value of learning conduct comes
-from distinguishing strategic rivalry from independent behavior.
-
-**Choose the specification before estimating.** Both approaches use relative
-quantity shares. For new Gaussian fits the package defaults and paper
-settings differ in two important ways.
-
-| Choice | Package default | Paper |
-|:--|:--|:--|
-| `bayes_est()` residual model | `share_residual_model = "demand_shock"` | `share_residual_model = "combined"` |
-| `simulate()` baseline for estimated fits | `demand_anchoring = "latent_quality"` | `demand_anchoring = "observed"` |
-
-The package separates period demand shocks from measurement error and
-solves a baseline using posterior demand. The paper combines residuals and
-conditions the policy baseline on observed shares. Changing the likelihood
-requires a new fit and new evidence. Changing the baseline alone can reuse
-a compatible fit and its `posterior_policy_draws()` plan.
-
-Estimation with the default CmdStanR backend needs CmdStan 2.37.0 or later
-and a C++ toolchain. Install `Rcpp` for bridge sampling. The first fit after
-upgrading builds a fresh executable. Keep its hidden `.cmdstanr.json` build
-record alongside it for reuse. Follow the [CmdStanR setup instructions](https://mc-stan.org/cmdstanr/),
-then run the setup once.
-
-```r
-cmdstanr::check_cmdstan_toolchain()
-cmdstanr::install_cmdstan()
-```
-
-This optional example applies the paper's two choices to the **shared
-snapshot**. It compiles a Stan model and runs HMC.
+The paper uses a combined residual and anchors simulations to observed
+shares. New Gaussian fits separate demand shocks from measurement error
+and default to a baseline based on estimated quality. Changing the residual
+model requires a new fit. To follow the paper’s choices on the example
+data, first [set up CmdStan](https://mc-stan.org/cmdstanr/) 2.37.0 or later
+and a C++ toolchain. Install `Rcpp` for bridge sampling.
 
 ```r
 estimated_fit <- bayes_est(
@@ -172,28 +85,15 @@ summary(estimated_fit)
 posterior_diagnostics(estimated_fit)$chains
 ```
 
-Check sampling diagnostics before interpreting the policy distribution.
-Retain failed simulations and inspect their causes.
+Check sampling diagnostics before simulating. Use
+`demand_anchoring = "observed"` in `simulate()` for the paper’s baseline.
+Inspect failed simulations before averaging predictions across models.
 
-```r
-estimated_result <- simulate(estimated_fit, scenario, n_draws = 500,
-                             demand_anchoring = "observed", mc.cores = 1L)
-simulation_diagnostics(estimated_result)$summary
-# Optional checks on stored outcomes, without running the sampler again
-checks <- checkEquilibrium(estimated_result)
-table(checks$stage, checks$status)
-calcPriceDelta(estimated_result, market = TRUE, index = "paasche")
-```
+[From estimates to a merger forecast](vignettes/posterior-workflow.Rmd) · [What additional banking records reveal](vignettes/information-sets.Rmd)
 
-## Supported models
+## Check the results
 
-Logit supports input and output markets. CES supports output markets.
-The paper's synthetic comparison includes monopolistic competition, a
-second-score auction, and three versions each of Bertrand and Cournot
-competition (simultaneous, core–fringe and Stackelberg). The banking
-application omits the auction. The package also supports Nash bargaining.
+The published examples include both supplied parameters and stored estimates. The [replication guide](doc/replication.md)
+explains how to verify the saved results without sampling.
 
-The [technical reference](https://github.com/oligopod/antitrustBayes/blob/main/doc/estimation_reference.md) covers model
-equations, priors, sampling controls, optional Nutpie estimation, separate
-fixed-count fits and saved-fit compatibility. For development checks and
-statistical validation see the [evidence index](https://github.com/oligopod/antitrustBayes/blob/main/doc/README.md).
+[Estimation reference](doc/estimation_reference.md) · [Validation evidence](doc/README.md) · [Release notes](NEWS.md) · [Report a bug](https://github.com/oligopod/antitrustBayes/issues/new?template=bug_report.yml)

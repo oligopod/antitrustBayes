@@ -29,5 +29,14 @@ no-error decision implied by \code{truth > threshold}.}
 A data frame containing loss, oracle loss, and regret.
 }
 \description{
-Merger Decision Loss and Regret
+How much does a mistaken clearance or challenge cost? Regret subtracts
+the loss under a benchmark decision from the loss under the chosen
+decision. By default the benchmark knows which mergers exceed the
+harm threshold.
+}
+\examples{
+# At a 5 bp threshold, missing an 8 bp loss costs three times as
+# much as challenging a merger with a 2 bp loss.
+decision_regret(c(FALSE, TRUE), truth = c(8, 2), threshold = 5,
+                false_positive_cost = 1, false_negative_cost = 3)
 }

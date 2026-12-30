@@ -26,6 +26,20 @@ A list containing the posterior harm probability, decision cutoff,
 and binary challenge decision.
 }
 \description{
-Implements the Bayes action for a binary harm threshold under asymmetric
-false-positive and false-negative losses.
+Would a higher cost of clearing a harmful merger change the decision?
+Count a draw as harmful only when it exceeds the threshold. Challenge
+only if the resulting probability strictly exceeds the decision cutoff.
+Use the same units for draws and the threshold. For depositors, a fall
+in their interest rate is harmful, so reverse the sign of rate changes.
+}
+\examples{
+# Illustrative deposit rate changes, in basis points.
+rateChange <- c(-12, -8, -5, 2)
+harm <- -rateChange
+# Two of four draws exceed 5 bp. A tie at the cutoff means no challenge.
+equal <- merger_decision(harm, threshold = 5)
+higher <- merger_decision(harm, threshold = 5, false_negative_cost = 3)
+data.frame(costOfMiss = c(1, 3), probabilityHarm = equal$probability_harm,
+           cutoff = c(equal$probability_cutoff, higher$probability_cutoff),
+           challenge = c(equal$challenge, higher$challenge))
 }
