@@ -57,9 +57,12 @@ per-repetition cost.}
 cluster. Cluster uses the identifiers supplied to \code{bayes_est}.}
 
 \item{prior_weights}{Optional numeric vector of prior model probabilities.
-Must be the same length as the number of models and sum to 1. If
-\code{NULL} (default), recorded \code{model_prior} values are used when
-all are available; otherwise equal probabilities are used.}
+Supply one probability per fit, summing to 1. Named weights are matched
+by name, so every fit in \code{...} must have a unique, explicit name and
+every weight must use exactly one of those names. Unnamed weights follow
+the order of fits in \code{...}. If \code{NULL} (default), recorded
+\code{model_prior} values are used when all are available and their sum
+is positive. Otherwise, equal probabilities are used.}
 
 \item{universe}{Optional \code{bayes_model_universe} descriptor. When
 supplied, the named fits in \code{...} are its source fits and the
@@ -140,6 +143,8 @@ LOO/WAIC remains unavailable for collapsed quality fits.
 # fit1 <- bayes_est(..., supply_model = "bertrand")
 # fit2 <- bayes_est(..., supply_model = "cournot")
 # bayes_compare(Bertrand = fit1, Cournot = fit2)
+# bayes_compare(Cournot = fit2, Bertrand = fit1,
+#               prior_weights = c(Bertrand = 0.3, Cournot = 0.7))
 # bayes_compare(Bertrand = fit1, Cournot = fit2, bridge = FALSE)
 # bayes_compare(fit_stack, restrictions = list(k1 = 1L, k2 = 2L,
 #                                                k3_to_5 = 3:5),

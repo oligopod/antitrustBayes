@@ -41,8 +41,7 @@ comp <- bayes_compare(
   Bertrand = fits$Bertrand,
   Cournot  = fits$Cournot,
   Auction  = fits$Auction,
-  MonCom   = fits$MonCom,
-  prior_weights = model_priors
+  MonCom   = fits$MonCom
 )
 print(comp)
 

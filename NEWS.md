@@ -1,3 +1,7 @@
+# antitrustBayes 0.3.0.9010
+
+- Match named `prior_weights` in `bayes_compare()` to the explicit fit labels. Supply a unique label for each fit and each weight. Unnamed weights follow the order of fits.
+
 # antitrustBayes 0.3.0.9009
 
 - Handle `seed` in Bayesian counterfactuals so it controls posterior simulation without reaching the structural solver and restores the caller's `.Random.seed` on return.

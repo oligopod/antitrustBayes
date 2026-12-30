@@ -33,8 +33,7 @@ sapply(fits, function(f) {
 cat("\n=== Model Comparison ===\n")
 comp <- bayes_compare(
   Bertrand = fits$Bertrand, Cournot = fits$Cournot,
-  Auction = fits$Auction, MonCom = fits$MonCom,
-  prior_weights = model_priors
+  Auction = fits$Auction, MonCom = fits$MonCom
 )
 print(comp)
 

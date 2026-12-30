@@ -206,9 +206,12 @@ validate_comparison_contract <- function(fits) {
 #' @param loo_unit Natural predictive unit: observation, period, market, or
 #'   cluster. Cluster uses the identifiers supplied to \code{bayes_est}.
 #' @param prior_weights Optional numeric vector of prior model probabilities.
-#'   Must be the same length as the number of models and sum to 1. If
-#'   \code{NULL} (default), recorded \code{model_prior} values are used when
-#'   all are available; otherwise equal probabilities are used.
+#'   Supply one probability per fit, summing to 1. Named weights are matched
+#'   by name, so every fit in \code{...} must have a unique, explicit name and
+#'   every weight must use exactly one of those names. Unnamed weights follow
+#'   the order of fits in \code{...}. If \code{NULL} (default), recorded
+#'   \code{model_prior} values are used when all are available and their sum
+#'   is positive. Otherwise, equal probabilities are used.
 #' @param universe Optional \code{bayes_model_universe} descriptor. When
 #'   supplied, the named fits in \code{...} are its source fits and the
 #'   descriptor's explicit scientific prior is used. This route requires
@@ -280,6 +283,8 @@ validate_comparison_contract <- function(fits) {
 #' # fit1 <- bayes_est(..., supply_model = "bertrand")
 #' # fit2 <- bayes_est(..., supply_model = "cournot")
 #' # bayes_compare(Bertrand = fit1, Cournot = fit2)
+#' # bayes_compare(Cournot = fit2, Bertrand = fit1,
+#' #               prior_weights = c(Bertrand = 0.3, Cournot = 0.7))
 #' # bayes_compare(Bertrand = fit1, Cournot = fit2, bridge = FALSE)
 #' # bayes_compare(fit_stack, restrictions = list(k1 = 1L, k2 = 2L,
 #' #                                                k3_to_5 = 3:5),
@@ -362,14 +367,7 @@ bayes_compare <- function(..., restrictions = NULL, reference = NULL,
     .bayes_validate_bridge(fits)
   }
 
-  # Handle named and unnamed arguments
   nms <- names(fits)
-  if (is.null(nms)) {
-    nms <- paste0("Model_", seq_along(fits))
-  } else {
-    empty <- nms == ""
-    nms[empty] <- paste0("Model_", which(empty))
-  }
 
   # Prior model probabilities
   if (is.null(prior_weights)) {
@@ -394,6 +392,32 @@ bayes_compare <- function(..., restrictions = NULL, reference = NULL,
     if (abs(sum(prior_weights) - 1) > 1e-6) {
       stop("'prior_weights' must sum to 1.")
     }
+    weight_names <- names(prior_weights)
+    if (!is.null(weight_names)) {
+      if (anyNA(weight_names) || any(!nzchar(weight_names))) {
+        stop("Named 'prior_weights' must include a non-empty name for each weight.",
+             call. = FALSE)
+      }
+      if (anyDuplicated(weight_names)) {
+        stop("Named 'prior_weights' must have unique names.", call. = FALSE)
+      }
+      if (is.null(nms) || anyNA(nms) || any(!nzchar(nms)) || anyDuplicated(nms)) {
+        stop("Named 'prior_weights' require unique explicit names for all fits in '...'.",
+             call. = FALSE)
+      }
+      if (!setequal(weight_names, nms)) {
+        stop("Named 'prior_weights' must exactly match the fit names in '...'.",
+             call. = FALSE)
+      }
+      prior_weights <- prior_weights[nms]
+    }
+  }
+
+  if (is.null(nms)) {
+    nms <- paste0("Model_", seq_along(fits))
+  } else {
+    empty <- nms == ""
+    nms[empty] <- paste0("Model_", which(empty))
   }
 
   supply_names <- c(

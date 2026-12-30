@@ -53,11 +53,6 @@ separates package installation from optional estimation toolchains. Saved-fit
 evidence accepts only proven LF/CRLF source portability; raw seals, substantive
 source identity, data, priors and model-specification checks remain enforced.
 
-For applied work, use the [estimation reference](estimation_reference.md)
-and [replication guide](replication.md). For development, see the
-[default model history](default_model_history.md), [validation records](validation/README.md)
-and [historical checkpoints](#historical-checkpoints).
-
 Start with the requested behavior, current source/help, and its focused tests.
 Use [package usage](../README.md) for the public interface and
 [default-model history](default_model_history.md) for approved defaults and
@@ -72,7 +67,7 @@ do not retroactively change saved fits or establish universal HMC improvement.
 | Estimation, controls, priors | [estimation](../R/estimate.R), [backend and controls](../R/estimation_backend.R), [priors](../R/priors.R) | `stan-control-policy`, `hierarchical-sd-priors`, `market-intercept-sd-prior`, or `residual-sd-prior` |
 | Sampler backends and paired validation | [backend adapters](../R/sampler_backend.R), [closeout summary](validation/nutpie_closeout_summary.md), [closeout protocol](validation/nutpie_closeout_protocol.md), [original paired results](validation/nutpie_backend_results.md), [evidence contract](validation/nutpie_evidence_design.md) | `sampler-backend|nutpie|backend-policy-equivalence|evidence-availability` |
 | Quality/intercept reconstruction | [quality](../R/posterior_quality.R), [collapse contract](market_intercept_collapse_plan.md) | `posterior-quality|market-intercept-collapse` |
-| Evidence and exact-k comparison | [comparison](../R/bma.R), [source checks](../R/evidence_contract.R), [bridge restoration](../R/bridge_context.R), [model universe](../R/model_universe.R), [conditional k](../R/conditional_k.R) | `bma|model-universe|restriction-comparison|conditional-k` |
+| Evidence and exact-k comparison | [comparison](../R/bma.R), [source checks](../R/evidence_contract.R), [bridge restoration](../R/bridge_context.R), [model universe](../R/model_universe.R), [conditional k](../R/conditional_k.R) | `bma|evidence-availability|model-universe|restriction-comparison|conditional-k` |
 | Policy states and counterfactuals | [draw plans](../R/posterior_draw_contract.R), [usage](statistical_toolkit_usage.md), [tariff contract](tariff_posterior_reuse_plan.md) | `simulation-pipeline|posterior-policy-models|latent-quality-simulation|simulate-dispatch` |
 | Conduct and cross-package models | [conduct](../R/conduct.R), [Stackelberg map](stackelberg_implementation_map.md) | `conduct|stackelberg-r-contract` |
 
