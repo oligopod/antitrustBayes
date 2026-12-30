@@ -22,13 +22,80 @@
     validate_fit_spec = function(...) invisible(TRUE),
     .bayes_validate_bridge = function(...) invisible(TRUE),
     .bayes_evidence_contract = function(...) list(kernel = "fixture"),
-    .bayes_bridge_restore_context = function(...) list(samples = matrix(0, 20, 1),
+    .bayes_bridge_restore_context = function(fit, ...) list(
+      samples = matrix(fit@supply_model, 20, 1),
       bridge_args = list(), source = "fixture", kernel = "fixture", saved_hash = "same",
       current_hash = "same", migration = FALSE,
       cleanup = function() { env$cleaned <- env$cleaned + 1L }),
     .bayes_backend_diagnostic_summary = function(...) list(chains = data.frame(divergences = 20)),
     .package = "antitrustBayes", .env = parent.frame())
 }
+
+test_that("named model priors follow fit labels and determine posterior odds", {
+  state <- new.env(parent = emptyenv())
+  state$cleaned <- 0L
+  .availability_mock_target(state)
+  testthat::local_mocked_bindings(bridge_sampler = function(samples, ...) {
+    list(logml = if (samples[1L, 1L] == 1L) log(3) else log(2))
+  }, .package = "bridgesampling")
+  bertrand <- .availability_fit("cmdstanr")
+  cournot <- .availability_fit("cmdstanr")
+  cournot@supply_model <- 3L
+  prior <- c(Bertrand = .2, Cournot = .8)
+  fits <- list(Bertrand = bertrand, Cournot = cournot)
+  compare <- function(fits, prior) {
+    do.call(bayes_compare, c(fits, list(prior_weights = prior, bridge_repetitions = 1L)))
+  }
+
+  ordered <- compare(fits, prior)
+  reordered <- compare(rev(fits), prior)
+  reversed_prior <- compare(fits, rev(prior))
+  expect_identical(reordered$model, rev(names(prior)))
+  expect_equal(reordered$model_prior, c(.8, .2))
+  expect_equal(attr(reordered, "prior_weights"), rev(prior))
+  expect_equal(bayes_weights(reordered), rev(bayes_weights(ordered)))
+  expect_equal(bayes_weights(reversed_prior), bayes_weights(ordered))
+  w <- bayes_weights(reordered)
+  expect_equal(unname(w["Bertrand"] / w["Cournot"]), (.2 / .8) * (3 / 2))
+
+  positional <- compare(unname(rev(fits)), unname(prior))
+  expect_identical(positional$model, c("Model_1", "Model_2"))
+  expect_equal(positional$model_prior, c(.2, .8))
+  expect_equal(positional$post_prob[1L] / positional$post_prob[2L], (.2 / .8) * (2 / 3))
+
+  fits$Bertrand@metadata$model_prior <- .2
+  fits$Cournot@metadata$model_prior <- .8
+  expect_equal(bayes_weights(compare(rev(fits), NULL)), w)
+})
+
+test_that("named model priors require complete and unambiguous fit labels", {
+  state <- new.env(parent = emptyenv())
+  state$cleaned <- 0L
+  .availability_mock_target(state)
+  testthat::local_mocked_bindings(
+    bridge_sampler = function(...) list(logml = 0), .package = "bridgesampling")
+  a <- b <- .availability_fit("cmdstanr")
+  prior <- c(a = .2, b = .8)
+  expect_error(bayes_compare(a = a, b = b, prior_weights = c(a = 1)),
+               "same length")
+  expect_error(bayes_compare(a = a, b = b, prior_weights = c(a = .2, b = .9)),
+               "must sum to 1")
+  expect_error(bayes_compare(a = a, b = b, prior_weights = c(a = .2, .8)),
+               "non-empty name for each weight")
+  expect_error(bayes_compare(a = a, b = b, prior_weights = setNames(prior, c("a", NA))),
+               "non-empty name for each weight")
+  expect_error(bayes_compare(a = a, b = b, prior_weights = c(a = .2, a = .8)),
+               "unique names")
+  expect_error(bayes_compare(a = a, b = b, prior_weights = c(a = .2, c = .8)),
+               "exactly match the fit names")
+  expect_error(bayes_compare(a, b, prior_weights = c(Model_1 = .2, Model_2 = .8)),
+               "unique explicit names for all fits")
+  expect_error(bayes_compare(a = a, b, prior_weights = prior),
+               "unique explicit names for all fits")
+  expect_error(bayes_compare(a = a, a = b, prior_weights = prior),
+               "unique explicit names for all fits")
+  expect_identical(state$cleaned, 0L)
+})
 
 test_that("public mixed evidence retains partial attempts without a sampler permission gate", {
   state <- new.env(parent = emptyenv()); state$attempt <- state$cleaned <- 0L
@@ -78,7 +145,7 @@ test_that("unavailable positive-prior evidence withholds weights for the complet
   expect_error(bayes_weights(comp, "bridge"), "Every positive-prior")
   state$attempt <- 0L
   zero_prior <- bayes_compare(a = .availability_fit("nutpie"), b = .availability_fit("cmdstanr"),
-    prior_weights = c(1, 0))
+    prior_weights = c(b = 0, a = 1))
   expect_equal(zero_prior$post_prob, c(1, 0))
   expect_equal(bayes_weights(zero_prior, "bridge"), c(a = 1, b = 0))
   expect_identical(zero_prior$evidence_status, c("available", "unavailable"))

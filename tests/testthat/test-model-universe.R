@@ -86,6 +86,10 @@ test_that("the public universe route accepts named collections and named fits", 
                    list(source = fit))
   expect_identical(bayes_compare(source = fit, universe = universe),
                    list(source = fit))
+  expect_error(
+    bayes_compare(source = fit, universe = universe, prior_weights = c(source = 1)),
+    "belongs in the explicit model-universe descriptor"
+  )
 })
 
 test_that("prior identity uses active Stan values rather than provenance labels", {
@@ -113,6 +117,10 @@ test_that("the descriptor requires explicit named scientific prior weights", {
   expect_error(
     bayes_model_universe(list(B = "b", C = "c"), c(.5, .5, .0)),
     "one entry"
+  )
+  expect_error(
+    bayes_model_universe(list(B = "b", C = "c"), c(C = .4, B = .6)),
+    "same order"
   )
   u <- bayes_model_universe(
     list(B = "b", BF = list(fit = "bf", k = "interior")),

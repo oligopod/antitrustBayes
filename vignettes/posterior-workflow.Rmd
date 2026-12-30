@@ -45,10 +45,9 @@ different games can imply different demand estimates from the same records.
 
 The [starter example](pnb-merger.html) and this workflow use the same
 39 banks, annual deposit rates and operating markdowns. Load the snapshot
-directly from `antitrust`. To match the paper's specification 14 rather
-than current package defaults, pass `share_residual_model = "combined"`
-and `demand_anchoring = "observed"` explicitly (see the specification note
-at the end of this guide). The estimation steps below require CmdStan.
+directly from `antitrust`. The estimation and simulation calls below
+explicitly select the paper's combined share residual and observed-share
+policy baseline. See the specification note at the end of this guide.
 
 ```{r paper-snapshot}
 library(antitrustBayes)
@@ -61,8 +60,10 @@ merger <- antitrust::counterfactual(ownership = owner_post)
 Hold the likelihood and continuous priors fixed across games. Bertrand gets
 one ninth of the model prior because the three price-setting games split the
 class's one-third share equally. These calls implement specification 14's
-economic choices in the current API. Exact replication uses the paper's
-original software, configuration and draw plans.
+economic choices for this snapshot in the current API. The estimation
+settings also record the paper's sampler coordinates and price-coefficient
+pooling flag. Exact replication uses the paper's original software,
+configuration and draw plans.
 
 ```{r estimate, eval=FALSE}
 estimate <- function(game, structure = "simultaneous", prior = 1/9) {
@@ -159,18 +160,18 @@ fits <- list(
   BS = estimate("bertrand", "stackelberg"), CS = estimate("cournot", "stackelberg")
 )
 lapply(fits, function(f) posterior_diagnostics(f)$chains)
-prior <- c(MC = 1/3, B = 1/9, C = 1/9, BF = 1/9, CF = 1/9, BS = 1/9, CS = 1/9)
-comp <- do.call(bayes_compare, c(fits, list(prior_weights = prior,
-                                           bridge_repetitions = 3L)))
+comp <- do.call(bayes_compare, c(fits, list(bridge_repetitions = 3L)))
 comp[, c("model", "logml", "logml_sd", "numerical_status")]
 stopifnot(all(comp$numerical_status == "complete"))
 w <- bayes_weights(comp, "bridge")
 ```
 
 Bridge sampling estimates the marginal likelihood, which averages the
-likelihood over a game's parameter prior. Multiplying that evidence by
-the prior probability of the game and normalizing across the seven games
-gives the posterior probabilities. Inspect the repeated log evidence
+likelihood over a game's parameter prior. Each fit records its prior
+probability through `model_prior`, and `bayes_compare()` uses those values
+automatically here. Multiplying each game's evidence by its prior probability
+and normalizing across the seven games gives the posterior probabilities.
+Inspect the repeated log evidence
 estimates for numerical instability. Keep every positive-prior candidate
 in the comparison and investigate incomplete fits before averaging.
 
@@ -251,15 +252,24 @@ disagreement.
 
 ## Practical notes: specification defaults and partial ownership
 
-**Paper settings vs. current package defaults.** Both the paper and the
-current package use relative shares, but they differ in two defaults. The
-paper fits a combined share residual (`share_residual_model = "combined"`)
-and conditions the simulated baseline on observed shares
-(`demand_anchoring = "observed"`). New Gaussian fits default to separate
-demand shocks and measurement error (`"demand_shock"`), carrying recovered
-demand into a solved baseline (`"latent_quality"`). Changing the residual
-model requires refitting and recomputing evidence; changing only the
-baseline can reuse a compatible fit. The
+**Economic specification.** Both versions use relative shares. In
+specification 14, the paper fits a combined share residual
+(`share_residual_model = "combined"`) and conditions the simulated baseline
+on observed shares (`demand_anchoring = "observed"`). Under specification 15,
+new Gaussian relative-share fits default to separate demand shocks and
+measurement error (`"demand_shock"`). Simulations default to carrying recovered
+demand into a solved baseline (`"latent_quality"`). Changing the residual model
+requires refitting and recomputing evidence. Changing the baseline alone can
+reuse a compatible fit.
+
+**Estimation settings.** The paper uses
+`quality_scale_parameterization = "total_fraction"` to express the quality
+and share-noise scales in terms of a total scale and a variance fraction.
+The package defaults to `"legacy"` coordinates. Both express the same economic
+scales and priors for a given residual model. The paper's
+`use_alpha_market_pool = FALSE` disables hierarchical pooling of market-level
+price coefficients. The package defaults to `TRUE`, and either setting
+bypasses this hierarchy in the one-market Philadelphia snapshot. The
 [replication guide](https://github.com/oligopod/antitrustBayes/blob/main/doc/replication.md)
 records the project lockfile and reporting configuration.
 
