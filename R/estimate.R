@@ -1,9 +1,21 @@
 #' Bayesian Estimation of Demand and Supply
 #'
-#' Estimates a hierarchical Bayesian model of differentiated products demand
-#' (logit or CES) and supply using Stan MCMC. The model jointly estimates
-#' demand parameters (price sensitivity, mean valuations, outside share) and
-#' supply parameters under one of five supply models.
+#' @description
+#' Would a merger lower deposit rates? Start with the
+#' [Philadelphia bank merger](https://oligopod.github.io/antitrustBayes/articles/pnb-merger.html)
+#' to compare models of competition using supplied parameters. That example
+#' runs without CmdStan.
+#'
+#' To estimate demand and supply from prices, quantities and margins,
+#' `bayes_est()` fits a hierarchical Bayesian model with Logit or CES demand
+#' and one of five supply models. It jointly estimates price sensitivity,
+#' mean valuations, outside share and supply parameters.
+#'
+#' To run the default sampler, set up `cmdstanr` 1.0.0 or later, CmdStan
+#' 2.37.0 or later and a C++ toolchain. See the
+#' [setup instructions](https://oligopod.github.io/antitrustBayes/#which-model-fits-the-evidence)
+#' and the [estimation walkthrough](https://oligopod.github.io/antitrustBayes/articles/posterior-workflow.html)
+#' for model comparisons and diagnostic checks.
 #'
 #' @param prices Numeric vector of product prices. Must be positive.
 #' @param quantities Numeric vector of product quantities (e.g., units sold,
@@ -377,7 +389,10 @@
 #' # Philadelphia National Bank example (single market, 39 banks)
 #' data(pnb, package = "antitrust")
 #'
-#' # Estimate Bayesian logit demand + Bertrand supply
+#' # Estimate Logit demand under Bertrand competition. The package defaults
+#' # separate demand shocks from measurement error and solve for baseline
+#' # shares. The PNB study combines the two errors and uses observed
+#' # shares as the baseline. The estimation walkthrough shows those settings.
 #' fit <- bayes_est(
 #'   prices = pnb$prices,
 #'   quantities = pnb$quantities,

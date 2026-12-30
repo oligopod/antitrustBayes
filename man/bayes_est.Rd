@@ -345,7 +345,7 @@ and \code{"combined"} for absolute shares. The demand-shock model retains
 persistent quality plus period demand in policy states, with independent
 measurement error in observations. Its measurement SD has prior
 \code{log(m) ~ Normal(log(prior_sigma_measurement),
-prior_log_sigma_measurement_sd)}, default median .10 and log SD .5.
+  prior_log_sigma_measurement_sd)}, default median .10 and log SD .5.
 The existing share-residual prior then governs period-demand SD and the
 correlation prior governs demand-margin correlation. \code{"combined"}
 retains the original one-component residual model. The new decomposition
@@ -358,10 +358,21 @@ transitory variances can remain prior-dependent.}
 A \code{\linkS4class{BayesLogit}} object.
 }
 \description{
-Estimates a hierarchical Bayesian model of differentiated products demand
-(logit or CES) and supply using Stan MCMC. The model jointly estimates
-demand parameters (price sensitivity, mean valuations, outside share) and
-supply parameters under one of five supply models.
+Would a merger lower deposit rates? Start with the
+\href{https://oligopod.github.io/antitrustBayes/articles/pnb-merger.html}{Philadelphia bank merger}
+to compare models of competition using supplied parameters. That example
+runs without CmdStan.
+
+To estimate demand and supply from prices, quantities and margins,
+\code{bayes_est()} fits a hierarchical Bayesian model with Logit or CES demand
+and one of five supply models. It jointly estimates price sensitivity,
+mean valuations, outside share and supply parameters.
+
+To run the default sampler, set up \code{cmdstanr} 1.0.0 or later, CmdStan
+2.37.0 or later and a C++ toolchain. See the
+\href{https://oligopod.github.io/antitrustBayes/#which-model-fits-the-evidence}{setup instructions}
+and the \href{https://oligopod.github.io/antitrustBayes/articles/posterior-workflow.html}{estimation walkthrough}
+for model comparisons and diagnostic checks.
 }
 \details{
 New fits default to Gaussian share and margin residuals with collapsed,
@@ -483,7 +494,10 @@ sensitivity specification.}
 # Philadelphia National Bank example (single market, 39 banks)
 data(pnb, package = "antitrust")
 
-# Estimate Bayesian logit demand + Bertrand supply
+# Estimate Logit demand under Bertrand competition. The package defaults
+# separate demand shocks from measurement error and solve for baseline
+# shares. The PNB study combines the two errors and uses observed
+# shares as the baseline. The estimation walkthrough shows those settings.
 fit <- bayes_est(
   prices = pnb$prices,
   quantities = pnb$quantities,
