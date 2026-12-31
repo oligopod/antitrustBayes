@@ -1,6 +1,6 @@
 Package: antitrustBayes
 Title: Bayesian Counterfactual Analysis under Demand and Conduct Uncertainty
-Version: 0.3.0.9012
+Version: 0.3.0.9013
 Author: Charles Taragin
 Maintainer: Charles Taragin <ctaragin+antitrustr@gmail.com>
 Authors@R: c(
@@ -24,9 +24,9 @@ Depends:
     methods
 RdMacros: Rdpack
 Imports: Rdpack,
-    antitrust (>= 1.0.1.9020),
+    antitrust (>= 1.0.1.9037),
     cmdstanr (>= 1.0.0),
-    coordination (>= 0.1.1.9006),
+    coordination (>= 0.1.1.9011),
     bridgesampling (>= 1.1.0),
     digest,
     posterior (>= 1.8.0),
@@ -81,6 +81,7 @@ Collate:
     'priors.R'
     'restriction_comparison.R'
     'simulate.R'
+    'simulation_capabilities.R'
     'simulate_execution.R'
     'simulate_native.R'
     'stackelberg_bayes.R'

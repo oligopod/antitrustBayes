@@ -3,20 +3,21 @@
 ## product-level proportional cost changes, and an active-product mask.
 .stack_native_subset <- function(value, labels, n) {
   if (is.null(value)) return(rep(TRUE, n))
+  if (!is.null(dim(value))) stop("'exit' must be a vector.")
   if (is.logical(value)) {
     if (length(value) != n || anyNA(value)) {
       stop("'exit' must be a logical vector matching the product count.",
            call. = FALSE)
     }
-    return(as.logical(value))
+    return(unname(antitrust::align_market_vector(value, labels, "exit")))
   }
   if (is.character(value)) {
-    if (anyNA(value) || any(!value %in% labels)) {
+    if (anyDuplicated(labels) || anyNA(value) || any(!value %in% labels)) {
       stop("Character 'exit' values must match product labels.", call. = FALSE)
     }
     value <- match(value, labels)
   }
-  if (!is.numeric(value) || anyNA(value) || any(value != as.integer(value)) ||
+  if (!is.numeric(value) || any(!is.finite(value)) || any(value != trunc(value)) ||
       any(value < 1L) || any(value > n)) {
     stop("'exit' must contain valid product indices or labels.", call. = FALSE)
   }
@@ -27,60 +28,31 @@
 
 .stack_native_cost_delta <- function(value, labels, n) {
   if (is.null(value)) return(rep(0, n))
-  if (!is.numeric(value) || anyNA(value) || any(!is.finite(value))) {
-    stop("Stackelberg costs must be finite numeric proportional changes.",
-         call. = FALSE)
+  if (!is.numeric(value) || any(!is.finite(value))) {
+    stop("Costs must be finite numeric changes.", call. = FALSE)
   }
-  if (!is.null(names(value))) {
-    if (any(!nzchar(names(value))) || anyDuplicated(names(value)) ||
-        any(!names(value) %in% labels)) {
-      stop("Named Stackelberg costs must use unique product labels.",
-           call. = FALSE)
-    }
-    out <- stats::setNames(rep(0, n), labels)
-    out[names(value)] <- as.numeric(value)
-    return(unname(out))
-  }
-  if (length(value) != n) {
-    stop("Un-named Stackelberg costs must match the product count.",
-         call. = FALSE)
-  }
-  as.numeric(value)
+  value <- antitrust::align_market_vector(value, labels, "costs", partial = TRUE)
+  if (is.null(names(value))) return(as.numeric(value))
+  out <- numeric(n)
+  out[match(names(value), labels)] <- unname(value)
+  out
 }
 
-.stack_native_leaders <- function(value, owner_post, labels, default, active = NULL) {
-  n <- length(owner_post)
-  if (is.null(value)) return(unique(as.character(default)))
+.native_role_ids <- function(value, owner, labels, active) {
+  if (!is.atomic(value) || !is.null(dim(value)) || anyNA(value))
+    stop("Post roles require a vector with no missing values.")
   if (is.logical(value)) {
-    if (!is.null(names(value))) {
-      if (any(!names(value) %in% labels) || anyDuplicated(names(value))) {
-        stop("Named post-leader indicators must use product labels.", call. = FALSE)
-      }
-      mark <- rep(FALSE, n); names(mark) <- labels
-      mark[names(value)] <- value
-      value <- mark
-    }
-    if (length(value) != n || anyNA(value)) {
-      stop("Logical post-leader indicators must match the product count.",
-           call. = FALSE)
-    }
-    return(unique(owner_post[which(value)]))
+    value <- which(unname(antitrust::align_market_vector(value, labels, "role")))
   }
   if (is.numeric(value)) {
-    if (anyNA(value) || any(value != as.integer(value)) ||
-        any(value < 1L) || any(value > n)) {
-      stop("Numeric post-leader roles must be valid product indices.",
-           call. = FALSE)
-    }
-    return(unique(owner_post[as.integer(value)]))
+    if (any(!is.finite(value) | value != trunc(value) | value < 1 | value > length(labels)) ||
+        any(!active[value])) stop("Post roles must identify active product indices.")
+    return(unique(owner[value]))
   }
   value <- as.character(value)
-  if (!length(value) || anyNA(value) || any(!nzchar(value))) {
-    stop("Post-leader roles must identify at least one firm.", call. = FALSE)
-  }
-  if (all(value %in% unique(owner_post))) return(unique(value))
-  if (all(value %in% labels)) return(unique(owner_post[match(value, labels)]))
-  stop("Post-leader roles must be firm IDs or product labels.", call. = FALSE)
+  if (all(value %in% owner[active])) return(unique(value))
+  if (all(value %in% labels[active])) return(unique(owner[match(value, labels)]))
+  stop("Post roles must be active firm IDs or product labels.", call. = FALSE)
 }
 
 .stack_native_scenario <- function(native, scenario = NULL, mc_delta = NULL, subset = NULL,
@@ -119,14 +91,13 @@
     exit_value <- NULL
     leader_value <- leaders_post
   }
-  owner_changed <- !is.null(owner_value)
   owner <- .simulation_owners(owner_value, pre_owner, labels)
   active <- if (is.null(exit_value)) {
     if (is.null(subset)) rep(TRUE, n) else .stack_native_subset(subset, labels, n)
   } else .stack_native_subset(exit_value, labels, n)
   costs <- .stack_native_cost_delta(cost_value, labels, n)
   if (is.null(leader_value)) {
-    if (owner_changed && !identical(owner, pre_owner)) {
+    if (!identical(owner, pre_owner) || !all(active)) {
       pre_leaders <- as.character(native@leadersPre)
       ## A merged post-merger owner leads whenever it contains a pre-merger
       ## leader product.  This preserves all constituent leader roles.
@@ -135,8 +106,7 @@
       leaders <- as.character(native@leadersPre)
     }
   } else {
-    leaders <- .stack_native_leaders(leader_value, owner, labels,
-                                     native@leadersPre, active)
+    leaders <- .native_role_ids(leader_value, owner, labels, active)
   }
   if (any(!leaders %in% unique(owner[active]))) {
     stop("Post-leader roles must identify active post-counterfactual firms.",
@@ -144,42 +114,6 @@
   }
   if (!any(active)) stop("The counterfactual must retain at least one product.", call. = FALSE)
   list(ownerPost = owner, leadersPost = leaders, mcDelta = costs, subset = active)
-}
-
-.core_native_roles <- function(value, owner_post, labels) {
-  n <- length(owner_post)
-  if (is.logical(value)) {
-    if (!is.null(names(value))) {
-      if (any(!names(value) %in% labels) || anyDuplicated(names(value))) {
-        stop("Named post-core indicators must use product labels.", call. = FALSE)
-      }
-      mark <- rep(FALSE, n); names(mark) <- labels
-      mark[names(value)] <- value
-      value <- mark
-    }
-    if (length(value) != n || anyNA(value)) {
-      stop("Logical post-core indicators must match the product count.",
-           call. = FALSE)
-    }
-    return(unique(owner_post[which(value)]))
-  }
-  if (is.numeric(value)) {
-    if (!length(value)) return(character())
-    if (anyNA(value) || any(value != as.integer(value)) ||
-        any(value < 1L) || any(value > n)) {
-      stop("Numeric post-core roles must be valid product indices.",
-           call. = FALSE)
-    }
-    return(unique(owner_post[as.integer(value)]))
-  }
-  value <- as.character(value)
-  if (!length(value)) return(character())
-  if (anyNA(value) || any(!nzchar(value))) {
-    stop("Post-core roles must contain non-missing firm IDs.", call. = FALSE)
-  }
-  if (all(value %in% unique(owner_post))) return(unique(value))
-  if (all(value %in% labels)) return(unique(owner_post[match(value, labels)]))
-  stop("Post-core roles must be firm IDs or product labels.", call. = FALSE)
 }
 
 .core_native_scenario <- function(native, scenario = NULL, mc_delta = NULL,
@@ -218,7 +152,6 @@
     exit_value <- NULL
     core_value <- core_post
   }
-  owner_changed <- !is.null(owner_value)
   owner <- .simulation_owners(owner_value, pre_owner, labels)
   active <- if (is.null(exit_value)) {
     if (is.null(subset)) rep(TRUE, n) else .stack_native_subset(subset, labels, n)
@@ -227,13 +160,13 @@
                          call. = FALSE)
   costs <- .stack_native_cost_delta(cost_value, labels, n)
   if (is.null(core_value)) {
-    if (owner_changed && !identical(owner, pre_owner)) {
+    if (!identical(owner, pre_owner) || !all(active)) {
       core <- unique(owner[pre_owner %in% as.character(native@corePre) & active])
     } else {
       core <- as.character(native@corePre)
     }
   } else {
-    core <- .core_native_roles(core_value, owner, labels)
+    core <- .native_role_ids(core_value, owner, labels, active)
   }
   if (any(!core %in% unique(owner[active]))) {
     stop("Post-core roles must identify active post-counterfactual firms.",
@@ -251,7 +184,10 @@
 .simulate_native_role_scenario <- function(native, scenario, mc_delta, subset,
                                            leaders_post, core_post, structure, context) {
   context$stage <- "scenario_construction"
-  if (methods::is(scenario, "Counterfactual") && length(scenario@steps) > 1L &&
+  # Preserve the legacy one-step zero-cost boundary. Quality updates use
+  # coordination's demand-state transition, including on the first step.
+  if (methods::is(scenario, "Counterfactual") &&
+      (length(scenario@steps) > 1L || !is.null(scenario@steps[[1L]]@changes$quality)) &&
       .native_role_has_path_method(native)) {
     if (!is.null(mc_delta) || !is.null(subset) || !is.null(leaders_post) || !is.null(core_post)) {
       stop("A Counterfactual cannot be combined with legacy scenario arguments.",

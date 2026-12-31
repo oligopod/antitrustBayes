@@ -61,6 +61,7 @@ reference:
   - bayes_params
   - bayes_specify
   - simulate-BayesFit
+  - bayesian-policies
   - simulation_diagnostics
   - "elast,BayesSim-method"
   - "diversion,BayesSim-method"

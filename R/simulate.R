@@ -4,8 +4,14 @@
 #' \code{BayesFit}. Legacy structures delegate to \code{antitrust::simulate()}.
 #' Exact Stackelberg and ordered-k core-fringe structures reconstruct native
 #' coordination models. Builds of \pkg{coordination} with path support solve
-#' ordered ownership, cost, role, and exit changes for each selected draw.
+#' ordered ownership, cost, role, quality and exit changes for each selected draw.
 #' A named ownership change identifies the affected products by their labels.
+#' Named costs likewise update only the products named. Named logical exit
+#' masks must cover all product labels exactly once. TRUE keeps a product.
+#' Logical leader and core masks also require full coverage, including
+#' FALSE for inactive products.
+#' Unnamed costs and masks follow row order. For panel fits use a named list
+#' of vectors by unit when product labels differ across markets.
 #'
 #' \code{bayes_sim()} is retained as a convenience wrapper around this S4
 #' method. New code may call \code{simulate()} directly.
@@ -418,13 +424,13 @@ NULL
     stop("No post-counterfactual ownership supplied for simulation unit '", unit_id, "'.")
   }
   if (is.matrix(scenario)) {
-    if (!identical(dim(scenario), c(n, n))) {
-      stop("An ownership matrix for '", unit_id, "' must be ", n, " by ", n, ".")
-    }
+    unit$scenario <- .bayes_ownership_matrix(scenario, unit$market$labels)
   }
   if (is.null(unit$mc_delta)) unit$mc_delta <- rep(0, n)
   if (is.null(unit$subset)) unit$subset <- rep(TRUE, n)
-  unit$subset <- as.logical(unit$subset)
+  if (!is.logical(unit$subset)) stop("'subset' must be a logical vector.")
+  unit$subset <- .stack_native_subset(unit$subset, unit$market$labels, n)
+  unit$mc_delta <- .stack_native_cost_delta(unit$mc_delta, unit$market$labels, n)
   if (length(unit$mc_delta) != n || any(!is.finite(unit$mc_delta)) ||
       any(unit$mc_delta <= -1)) {
     stop("'mcDelta' must contain finite proportional changes greater than -1 ",

@@ -160,8 +160,14 @@ Applies an \pkg{antitrust} counterfactual to draws stored in a
 \code{BayesFit}. Legacy structures delegate to \code{antitrust::simulate()}.
 Exact Stackelberg and ordered-k core-fringe structures reconstruct native
 coordination models. Builds of \pkg{coordination} with path support solve
-ordered ownership, cost, role, and exit changes for each selected draw.
+ordered ownership, cost, role, quality and exit changes for each selected draw.
 A named ownership change identifies the affected products by their labels.
+Named costs likewise update only the products named. Named logical exit
+masks must cover all product labels exactly once. TRUE keeps a product.
+Logical leader and core masks also require full coverage, including
+FALSE for inactive products.
+Unnamed costs and masks follow row order. For panel fits use a named list
+of vectors by unit when product labels differ across markets.
 }
 \details{
 \code{bayes_sim()} is retained as a convenience wrapper around this S4

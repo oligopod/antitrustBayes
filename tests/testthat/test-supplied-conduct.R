@@ -118,3 +118,16 @@ test_that("an exit drops the product from subsequent conduct checks", {
     expect_true(is.na(antitrust::calcMargins(last, pre = TRUE)[2L]))
   }
 })
+
+test_that("preflight identifies posterior conduct restrictions before solving", {
+  for (params in bargaining_draws()) {
+    fit <- bayes_specify(params, smooth_market())
+    caps <- antitrust::model_capabilities(fit)
+    expect_identical(caps$status[caps$operation == "quality"], "unavailable")
+    expect_identical(caps$status[caps$operation == "bargaining"], "conditional")
+    expect_error(antitrust::validate_counterfactual(fit,
+      antitrust::counterfactual(quality = c(a = .02))), "quality")
+    expect_error(antitrust::validate_counterfactual(fit,
+      antitrust::counterfactual(bargaining = c(.2, .3, .4))), "common bargaining power")
+  }
+})
