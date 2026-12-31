@@ -28,9 +28,9 @@
 #'   \code{supply_model = 5}. Default \code{0}.
 #' @param cutoff_share Posterior fringe-cutoff share. Default \code{0}.
 #' @param cutoff_scale Fringe-cutoff logistic scale. Default \code{0.2}.
-#' @param use_cutoff Whether the posterior fringe cutoff applies. Default
-#'   \code{FALSE}; set \code{TRUE} together with a nonzero \code{cutoff_share}
-#'   to activate it.
+#' @param use_cutoff Whether the posterior fringe cutoff applies. Defaults to
+#'   \code{FALSE} without a structure. With \code{structure = "fringe"} and
+#'   \code{partition_prior = "cutoff"} the smooth cutoff is automatic.
 #' @param supply_model Integer 1-5 identifying the conduct model (see
 #'   \code{\link{bayes_sim}}).
 #' @param structure Supply structure: \code{"simultaneous"},
@@ -162,7 +162,7 @@ bayes_params <- function(alpha = NULL, gamma = NULL, s0,
     bargaining_power = bargaining_power,
     cutoff_share = cutoff_share,
     cutoff_scale = cutoff_scale,
-    use_cutoff = isTRUE(use_cutoff),
+    use_cutoff = if (partition_prior == "cutoff") resolved_structure$cutoff else isTRUE(use_cutoff),
     supply_model = as.integer(supply_model),
     structure = resolved_structure$name,
     structure_code = as.integer(resolved_structure$code),
@@ -461,6 +461,10 @@ build_conduct_object <- function(params, draw_idx, market, ownerPre, ownerPost,
   }
   use_cutoff <- isTRUE(params$use_cutoff)
   cutoff_draw <- params$cutoff_share[draw_idx]
+  custom_bargaining <- params$supply_model == 5L && (!is_ces || use_cutoff)
+  if (custom_bargaining) {
+    class_name <- if (is_ces) "BayesBargainingCES" else "BayesBargainingLogit"
+  }
 
   obj <- withCallingHandlers(methods::new(
     class_name,
@@ -496,6 +500,10 @@ build_conduct_object <- function(params, draw_idx, market, ownerPre, ownerPost,
       tryInvokeRestart("muffleWarning")
     }
   })
+  if (custom_bargaining) {
+    obj@bargpowerPre <- rep(bargaining_draw, n_prod)
+    obj@bargpowerPost <- obj@bargpowerPre
+  }
   obj@slopes <- slopes
   obj@ownerPre <- antitrust::ownerToMatrix(obj, TRUE)
   obj@ownerPost <- antitrust::ownerToMatrix(obj, FALSE)
@@ -676,6 +684,9 @@ as_antitrust_fit <- function(object, spec = NULL, ...) {
     model <- object
     nprod <- length(model@prices)
     model@ownerPost <- model@ownerPre
+    if ("bargpowerPre" %in% methods::slotNames(model)) {
+      model@bargpowerPost <- model@bargpowerPre
+    }
     model@mcDelta <- rep(0, nprod)
     model@subset <- rep(TRUE, nprod)
     model@priceStart <- model@prices

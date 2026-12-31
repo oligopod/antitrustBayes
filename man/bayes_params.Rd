@@ -38,9 +38,9 @@ numeric, or a numeric vector with one value per draw.}
 
 \item{cutoff_scale}{Fringe-cutoff logistic scale. Default \code{0.2}.}
 
-\item{use_cutoff}{Whether the posterior fringe cutoff applies. Default
-\code{FALSE}; set \code{TRUE} together with a nonzero \code{cutoff_share}
-to activate it.}
+\item{use_cutoff}{Whether the posterior fringe cutoff applies. Defaults to
+\code{FALSE} without a structure. With \code{structure = "fringe"} and
+\code{partition_prior = "cutoff"} the smooth cutoff is automatic.}
 
 \item{supply_model}{Integer 1-5 identifying the conduct model (see
 \code{\link{bayes_sim}}).}

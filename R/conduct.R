@@ -11,12 +11,30 @@ conduct_weight <- function(object, firm_share) {
   )
 }
 
+# A posterior draw supplies a single beta. Product-level policies can change
+# that common value, but there is no rule for pooling unequal powers by firm.
+.common_bargaining_power <- function(power) {
+  beta <- unique(power)
+  if (!is.numeric(beta) || length(beta) != 1L || !is.finite(beta) ||
+      beta < 0 || beta >= 1) {
+    stop("Custom Bayesian bargaining requires one common bargaining power in [0, 1).")
+  }
+  beta
+}
+
+.conduct_bargaining_power <- function(object, pre) {
+  if (!"bargpowerPre" %in% methods::slotNames(object)) {
+    return(.common_bargaining_power(object@bargaining_power))
+  }
+  .common_bargaining_power(if (pre) object@bargpowerPre else object@bargpowerPost)
+}
+
 conduct_state <- function(object, pre, revenue = FALSE) {
   nprod <- length(object@shares)
   if (pre) {
     owner <- object@ownerPre
     prices <- object@pricePre
-    subset <- rep(TRUE, nprod)
+    subset <- attr(object, "antitrust_subset_pre", exact = TRUE) %||% rep(TRUE, nprod)
   } else {
     owner <- object@ownerPost
     prices <- object@pricePost
@@ -28,7 +46,10 @@ conduct_state <- function(object, pre, revenue = FALSE) {
     pre = pre,
     revenue = revenue
   )
-  inside <- sum(shares, na.rm = TRUE)
+  # In a promoted Logit state an exited product can carry a missing price.
+  # It contributes no demand, including in its former owner's portfolio.
+  shares[!subset] <- 0
+  inside <- sum(shares)
   if (!is.finite(inside) || inside <= 0 || inside >= 1) {
     stop("Demand shares must imply a strictly positive inside and outside share.")
   }
@@ -71,10 +92,7 @@ setMethod(
         w + (1 - w) * auction_conduct
       },
       "5" = {
-        beta <- object@bargaining_power
-        if (length(beta) != 1L || !is.finite(beta) || beta < 0 || beta >= 1) {
-          stop("Bargaining power must lie in [0, 1).")
-        }
+        beta <- .conduct_bargaining_power(object, pre)
         kappa <- beta / (1 - beta)
         barg_conduct <- (
           kappa * firm_share - (1 - firm_share) * log1p(-firm_share)
@@ -134,10 +152,7 @@ setMethod(
         w * gamma + (1 - w) * auction_inv
       },
       "5" = {
-        beta <- object@bargaining_power
-        if (length(beta) != 1L || !is.finite(beta) || beta < 0 || beta >= 1) {
-          stop("Bargaining power must lie in [0, 1).")
-        }
+        beta <- .conduct_bargaining_power(object, pre)
         bertrand_inv <- gamma - (gamma - 1) * firm_share
         w * gamma + (1 - w) * bertrand_inv / (1 - beta)
       },
