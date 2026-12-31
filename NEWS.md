@@ -1,3 +1,7 @@
+# antitrustBayes 0.3.0.9012
+
+- Document `checkEquilibrium()` for individual Logit and CES conduct results, including the active-product margin residual and the scope of full checks.
+
 # antitrustBayes 0.3.0.9011
 
 - Activate the smooth cutoff when `bayes_params()` specifies a fringe with `partition_prior = "cutoff"`. Rebuild previously saved supplied fits with a disabled cutoff before simulation.

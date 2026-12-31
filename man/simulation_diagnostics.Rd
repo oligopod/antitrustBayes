@@ -2,6 +2,8 @@
 % Please edit documentation in R/Diagnostics.R
 \name{simulation_diagnostics}
 \alias{simulation_diagnostics}
+\alias{checkEquilibrium,BayesConductLogit-method}
+\alias{checkEquilibrium,BayesConductCES-method}
 \alias{calcPrices,BayesSim-method}
 \alias{checkEquilibrium,BayesSim-method}
 \title{Inspect simulated prices, retained draws and equilibrium checks}
@@ -13,7 +15,8 @@ simulation_diagnostics(object, weights = NULL)
 \S4method{checkEquilibrium}{BayesSim}(object, level = c("basic", "full"), tolerance = 1e-06)
 }
 \arguments{
-\item{object}{A BayesSim returned by simulate().}
+\item{object}{A BayesSim returned by simulate(). For checkEquilibrium(),
+a single BayesConductLogit or BayesConductCES result is also accepted.}
 
 \item{weights}{Optional nonnegative weights in requested draw order, common
 to all market units. Defaults to equal weights. These are not model weights.}
@@ -39,6 +42,12 @@ calcPrices() returns one draw-by-product matrix per unit, preserving missing
 rows. checkEquilibrium() returns the structural checks with unit, row and
 posterior index. Missing results get a simulation error row. The checks
 use stored results, never refit models and do not change posterior weights.
+For a single BayesConductLogit or BayesConductCES result,
+\code{checkEquilibrium()} returns a data frame of checks by stage.
+It compares each active product's price-cost gap (cost minus price for
+inputs) with the margin implied by conduct, scaling the absolute error
+by the maximum of one, absolute price and absolute cost. Full checks
+report profit curvature as unavailable.
 }
 \description{
 Inspect simulated prices, retained draws and equilibrium checks

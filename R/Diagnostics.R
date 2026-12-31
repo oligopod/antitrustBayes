@@ -18,7 +18,9 @@ posterior_diagnostics <- function(fit, variables = NULL) {
 
 #' Inspect simulated prices, retained draws and equilibrium checks
 #'
-#' @param object A BayesSim returned by simulate().
+#' @aliases checkEquilibrium,BayesConductLogit-method checkEquilibrium,BayesConductCES-method
+#' @param object A BayesSim returned by simulate(). For checkEquilibrium(),
+#' a single BayesConductLogit or BayesConductCES result is also accepted.
 #' @param weights Optional nonnegative weights in requested draw order, common
 #' to all market units. Defaults to equal weights. These are not model weights.
 #' @return simulation_diagnostics() returns a list with a summary by market
@@ -35,6 +37,12 @@ posterior_diagnostics <- function(fit, variables = NULL) {
 #' rows. checkEquilibrium() returns the structural checks with unit, row and
 #' posterior index. Missing results get a simulation error row. The checks
 #' use stored results, never refit models and do not change posterior weights.
+#' For a single BayesConductLogit or BayesConductCES result,
+#' \code{checkEquilibrium()} returns a data frame of checks by stage.
+#' It compares each active product's price-cost gap (cost minus price for
+#' inputs) with the margin implied by conduct, scaling the absolute error
+#' by the maximum of one, absolute price and absolute cost. Full checks
+#' report profit curvature as unavailable.
 #' @details For a multi-step policy, prices refer to the final model's
 #' baseline and outcome. Equilibrium checks retain all stages. Only
 #' \code{pass} means that a check passed. A stored solution can fail a
