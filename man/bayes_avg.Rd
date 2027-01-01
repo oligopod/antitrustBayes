@@ -7,12 +7,16 @@
 bayes_avg(sims, weights, n_draws = 1000L)
 }
 \arguments{
-\item{sims}{A list of \code{\linkS4class{BayesSim}} objects.}
+\item{sims}{A list of \code{\linkS4class{BayesSim}} objects. Use the same
+model names as in \code{\link{bayes_compare}}.}
 
 \item{weights}{Numeric vector of model weights (must sum to 1).
 Typically \code{post_prob} (from bridge sampling) or
 \code{weight_stacking} (from LOO) in the output of
-\code{\link{bayes_compare}}.}
+\code{\link{bayes_compare}}. If both inputs are named, weights are
+matched by model name and the sets of names must agree. If either input
+is unnamed, weights follow the order of \code{sims}. Any supplied names
+must be unique and non-empty.}
 
 \item{n_draws}{Total number of draws in the pooled result.
 Default 1000.}
@@ -41,11 +45,11 @@ simulation draws, so that all \code{BayesSim} methods
 # sim2 <- bayes_sim(fit2, ownerPost = ...)
 #
 # # BMA using bridge sampling posterior probabilities:
-# avg_bridge <- bayes_avg(list(sim1, sim2),
+# avg_bridge <- bayes_avg(list(Bertrand = sim1, Cournot = sim2),
 #                         weights = bayes_weights(comp, "bridge"))
 #
 # # BMA using LOO stacking weights:
-# avg_loo <- bayes_avg(list(sim1, sim2),
+# avg_loo <- bayes_avg(list(Bertrand = sim1, Cournot = sim2),
 #                      weights = bayes_weights(comp, "stacking"))
 #
 # summary(avg_bridge)

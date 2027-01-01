@@ -817,6 +817,33 @@ bayes_weights <- function(comp, method = c("bridge", "stacking")) {
 }
 
 
+.align_model_weights <- function(sims, weights) {
+  if (length(sims) != length(weights)) {
+    stop("'sims' and 'weights' must have the same length.")
+  }
+  if (!is.numeric(weights) || !is.null(dim(weights))) {
+    stop("'weights' must be a numeric vector.")
+  }
+  if (any(!is.finite(weights)) || any(weights < 0) || sum(weights) <= 0) {
+    stop("'weights' must be finite and non-negative, with a positive sum.")
+  }
+  if (abs(sum(weights) - 1) > 1e-6) {
+    stop("'weights' must sum to 1.")
+  }
+  for (ids in list(names(sims), names(weights))) {
+    if (!is.null(ids) && (anyNA(ids) || any(!nzchar(trimws(ids))) || anyDuplicated(ids))) {
+      stop("Named inputs must have unique, non-empty model names.")
+    }
+  }
+  if (!is.null(names(sims)) && !is.null(names(weights))) {
+    if (!setequal(names(sims), names(weights))) {
+      stop("Model names in 'weights' must exactly match those in 'sims'.")
+    }
+    weights <- weights[names(sims)]
+  }
+  weights / sum(weights)
+}
+
 #' Bayesian Model Averaging of Merger Simulations
 #'
 #' Combines merger simulation results from multiple models using
@@ -826,11 +853,15 @@ bayes_weights <- function(comp, method = c("bridge", "stacking")) {
 #' (\code{summary}, \code{elast}, \code{diversion}, \code{CV},
 #' \code{HypoMonTest}) work on the model-averaged result.
 #'
-#' @param sims A list of \code{\linkS4class{BayesSim}} objects.
+#' @param sims A list of \code{\linkS4class{BayesSim}} objects. Use the same
+#'   model names as in \code{\link{bayes_compare}}.
 #' @param weights Numeric vector of model weights (must sum to 1).
 #'   Typically \code{post_prob} (from bridge sampling) or
 #'   \code{weight_stacking} (from LOO) in the output of
-#'   \code{\link{bayes_compare}}.
+#'   \code{\link{bayes_compare}}. If both inputs are named, weights are
+#'   matched by model name and the sets of names must agree. If either input
+#'   is unnamed, weights follow the order of \code{sims}. Any supplied names
+#'   must be unique and non-empty.
 #' @param n_draws Total number of draws in the pooled result.
 #'   Default 1000.
 #'
@@ -849,11 +880,11 @@ bayes_weights <- function(comp, method = c("bridge", "stacking")) {
 #' # sim2 <- bayes_sim(fit2, ownerPost = ...)
 #' #
 #' # # BMA using bridge sampling posterior probabilities:
-#' # avg_bridge <- bayes_avg(list(sim1, sim2),
+#' # avg_bridge <- bayes_avg(list(Bertrand = sim1, Cournot = sim2),
 #' #                         weights = bayes_weights(comp, "bridge"))
 #' #
 #' # # BMA using LOO stacking weights:
-#' # avg_loo <- bayes_avg(list(sim1, sim2),
+#' # avg_loo <- bayes_avg(list(Bertrand = sim1, Cournot = sim2),
 #' #                      weights = bayes_weights(comp, "stacking"))
 #' #
 #' # summary(avg_bridge)
@@ -867,17 +898,7 @@ bayes_avg <- function(sims, weights, n_draws = 1000L) {
   if (!all(vapply(sims, is, logical(1), "BayesSim"))) {
     stop("Every element of 'sims' must be a BayesSim object.")
   }
-  if (length(sims) != length(weights)) {
-    stop("'sims' and 'weights' must have the same length.")
-  }
-  if (!is.numeric(weights) || any(!is.finite(weights)) || any(weights < 0) ||
-      sum(weights) <= 0) {
-    stop("'weights' must be finite and non-negative, with a positive sum.")
-  }
-  if (abs(sum(weights) - 1) > 1e-6) {
-    stop("'weights' must sum to 1.")
-  }
-  weights <- weights / sum(weights)
+  weights <- .align_model_weights(sims, weights)
   if (length(n_draws) != 1L || !is.finite(n_draws) || n_draws < 1 ||
       n_draws != as.integer(n_draws)) {
     stop("'n_draws' must be a positive integer.")
