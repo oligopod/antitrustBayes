@@ -319,7 +319,10 @@
     stop("The native role draw plan did not contain exact-k realizations.",
          call. = FALSE)
   }
+  # A single-year plan can key counts by market even when a selected
+  # simulation unit includes the year. Retain the mapping for reporting.
   list(k_cache = cache, role_mapping = role_mapping,
+       k_market_by_unit = stats::setNames(setup$units$market, setup$units$unit_id),
        role_offset = as.integer(role_offset))
 }
 

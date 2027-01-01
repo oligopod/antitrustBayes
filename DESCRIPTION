@@ -1,6 +1,6 @@
 Package: antitrustBayes
 Title: Bayesian Counterfactual Analysis under Demand and Conduct Uncertainty
-Version: 0.3.0.9015
+Version: 0.3.0.9016
 Author: Charles Taragin
 Maintainer: Charles Taragin <ctaragin+antitrustr@gmail.com>
 Authors@R: c(
@@ -55,6 +55,7 @@ Collate:
     'bridge_context.R'
     'bma.R'
     'mixture.R'
+    'conduct_value.R'
     'calibrated_market.R'
     'cmdstan_backend.R'
     'sampler_backend.R'

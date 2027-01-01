@@ -35,6 +35,10 @@ check named probabilities, missing draw mass, discrete quantiles and
 the saved PNB moments. See the [posterior workflow](../vignettes/posterior-workflow.Rmd)
 for the difference between an exact summary and a resampled simulation.
 
+The [conduct information tests](../tests/testthat/test-conduct-value.R)
+check the decomposition by class, game and strategic role count, including
+the binary question about strategic interaction in the PNB panel.
+
 ## Current development
 
 Model specification 15 uses persistent quality, period demand and independent

@@ -234,6 +234,24 @@ games, so quantiles can vary with the seed. Check
 after assigning the result to `avg`. The pooled draws can all have solutions
 even when some source draws failed.
 
+How much would learning whether banks compete strategically narrow the
+forecast? Assign the six strategic games to one group and independence to
+the other. Each game retains its posterior probability.
+
+```{r conduct-value, eval=FALSE}
+groups <- setNames(ifelse(names(sims) == "MC", "independent", "strategic"),
+                   names(sims))
+info <- conduct_value(sims, w, groups, k = TRUE)
+info$summary
+```
+
+The first row measures the variance resolved by answering that binary
+question. The second adds the gain from identifying the game. The last
+adds the gain from learning the number of core or leading banks within
+that game. These are reductions in posterior squared prediction loss.
+Measuring realized forecast errors requires an observed outcome or a
+known generating economy.
+
 The figure below uses the paper's saved posterior means and quantiles based
 on 200 valid policy draws per game.
 
