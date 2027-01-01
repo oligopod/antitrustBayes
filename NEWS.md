@@ -1,3 +1,7 @@
+# antitrustBayes 0.3.0.9016
+
+- Use `conduct_value()` to measure how much posterior forecast variance would be resolved by learning a conduct class, the game or the number of strategic firms.
+
 # antitrustBayes 0.3.0.9015
 
 - Summarize weighted posterior draws with `bayes_mixture()`. Report empirical quantiles, threshold probabilities, variance within and across games, and mass excluded by model.
