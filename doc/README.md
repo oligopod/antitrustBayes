@@ -30,6 +30,11 @@ The [posterior method regressions](../tests/testthat/test-posterior-method-draws
 check draw positions and diagnostics for elasticities, diversion, welfare and
 the hypothetical monopolist test.
 
+The [empirical mixture tests](../tests/testthat/test-exact-mixture.R)
+check named probabilities, missing draw mass, discrete quantiles and
+the saved PNB moments. See the [posterior workflow](../vignettes/posterior-workflow.Rmd)
+for the difference between an exact summary and a resampled simulation.
+
 ## Current development
 
 Model specification 15 uses persistent quality, period demand and independent

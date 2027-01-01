@@ -213,21 +213,26 @@ plans <- Map(function(f, i) posterior_policy_draws(f, n_draws = 200L,
              fits, seq_along(fits))
 plans$B <- plan
 sims <- Map(policy, fits, plans)
-means <- vapply(sims, function(s) mean(effects(s)), numeric(1))
-sum(w * means[names(w)])  # exact weighted mean of the simulated effects
-set.seed(702)
-avg <- bayes_avg(sims[names(w)], weights = w, n_draws = 4000L)
-quantile(effects(avg), c(.025, .5, .975))
+mix <- bayes_mixture(sims, w, threshold = -0.05, direction = "below")
+100 * mix$mean
+100 * mix$quantiles
+mix$probability
+mix$models
 ```
 
-`bayes_avg()` resamples draws to approximate the mixture, so its quantiles
-can vary slightly with the resampling seed. Before reporting a pooled
-distribution, check `simulation_diagnostics(avg)$sources` and
-`simulation_diagnostics(avg)$source_retained_mass`: a pooled object can
-report 100% draw success even when an input game lost draws before
-resampling (for example, if two equally probable games retain one third
-and all of their draws respectively, original eligible mass is two thirds).
-Attrition does not change either game's posterior probability.
+The probability is the posterior chance that the deposit-rate index falls
+by more than 5%. `bayes_mixture()` uses the original draws and reports
+`within` and `between` in squared units of the effect. Check the excluded
+mass before interpreting these results. For each game, its full model
+probability is spread across the draws with a usable index. If a game with
+positive probability has no usable index, the calculation stops.
+
+To apply other simulation methods to a pooled object, use
+`bayes_avg(sims, weights = w, n_draws = 4000L)`. It resamples within
+games, so quantiles can vary with the seed. Check
+`simulation_diagnostics(avg)$sources` and `simulation_diagnostics(avg)$source_retained_mass`
+after assigning the result to `avg`. The pooled draws can all have solutions
+even when some source draws failed.
 
 The figure below uses the paper's saved posterior means and quantiles based
 on 200 valid policy draws per game.
