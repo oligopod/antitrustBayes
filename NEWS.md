@@ -1,3 +1,7 @@
+# antitrustBayes 0.3.0.9014
+
+- Match named model probabilities to named simulations in `bayes_avg()` and reject ambiguous or mismatched labels. Unnamed inputs retain positional matching.
+
 # antitrustBayes 0.3.0.9013
 
 - Check proposed policies against fitted markets with `validate_counterfactual()` and inspect available operations with `model_capabilities()`. Draw-level diagnostics still report realized policy and solver failures.
