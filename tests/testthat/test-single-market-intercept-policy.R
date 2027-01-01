@@ -170,8 +170,7 @@ test_that("nonzero single-market intercept states retain tariff costs and inheri
         demand_anchoring = anchor, insideSize = 1000))
       expect_equal(nrow(realized$failures), 0L, info = candidate)
       source <- realized$models[[1L]][[1L]]
-      promoted <- trade::as_trade_fit(source, policy = "tariff", tariffPre = 0,
-        cost_basis = "effective", margin_basis = "net_revenue")
+      promoted <- .promote_policy_baseline(source)
       roles <- if (candidate == "CF") list(corePost = promoted@tariff_state$corePre) else
         if (candidate == "CS") list(leadersPost = promoted@tariff_state$leadersPre) else list()
       solved <- suppressWarnings(do.call(trade::simulate, c(list(promoted,
