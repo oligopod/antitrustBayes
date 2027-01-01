@@ -1,3 +1,7 @@
+# antitrustBayes 0.3.0.9015
+
+- Summarize weighted posterior draws with `bayes_mixture()`. Report empirical quantiles, threshold probabilities, variance within and across games, and mass excluded by model.
+
 # antitrustBayes 0.3.0.9014
 
 - Match named model probabilities to named simulations in `bayes_avg()` and reject ambiguous or mismatched labels. Unnamed inputs retain positional matching.

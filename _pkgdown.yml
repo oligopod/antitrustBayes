@@ -84,6 +84,7 @@ reference:
   - bayes_compare
   - bayes_weights
   - bayes_avg
+  - bayes_mixture
   - bayes_evidence_decomposition
   - bayes_restriction_compare
   - bayes_cutoff_summary
