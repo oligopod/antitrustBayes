@@ -1,3 +1,9 @@
+# antitrustBayes 0.3.0.9013
+
+- Check proposed policies against fitted markets with `validate_counterfactual()` and inspect available operations with `model_capabilities()`. Draw-level diagnostics still report realized policy and solver failures.
+- Match named logical exit masks, ownership and costs to product labels. Retain positional behavior for unnamed vectors.
+- Apply quality changes to native ordered role games in both single-step and sequential simulations.
+
 # antitrustBayes 0.3.0.9012
 
 - Document `checkEquilibrium()` for individual Logit and CES conduct results, including the active-product margin residual and the scope of full checks.

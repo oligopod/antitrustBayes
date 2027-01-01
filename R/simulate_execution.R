@@ -15,7 +15,8 @@
   } else if (length(value) != length(labels)) {
     stop("'ownerPost' must have one owner per product", location, ".", call. = FALSE)
   }
-  if (anyNA(value) || any(!nzchar(as.character(value)))) {
+  if (!is.atomic(value) || !is.null(dim(value)) || anyNA(value) ||
+      (is.numeric(value) && any(!is.finite(value))) || !isTRUE(all(nzchar(trimws(as.character(value)))))) {
     stop("Ownership must contain non-empty firm IDs", location, ".", call. = FALSE)
   }
   if (is.null(products)) return(as.character(value))
@@ -59,21 +60,22 @@
     labels = select(labels, "labels", .simulation_labels(object, data, native))
   )
   # Only positional vectors can be sliced by the fitted data row indices.
-  scenario <- if (is.atomic(ownerPost) && !is.null(names(ownerPost))) {
-    ownerPost
-  } else select(ownerPost, "ownerPost")
+  by_product <- function(value, field) {
+    if (is.atomic(value) && !is.null(names(value))) value else select(value, field)
+  }
+  scenario <- by_product(ownerPost, "ownerPost")
   if (!is.null(scenario) && !is.matrix(scenario) &&
       !methods::is(scenario, "Counterfactual")) {
     scenario <- .simulation_owners(scenario, market$group, market$labels, info$unit_id)
   }
   unit <- list(info = info, market = market, scenario = scenario,
-               mc_delta = select(mcDelta, "mcDelta"), subset = select(subset, "subset"))
+               mc_delta = by_product(mcDelta, "mcDelta"), subset = by_product(subset, "subset"))
   if (!native) return(.antitrust_simulation_unit(unit))
   unit$bridge <- list(data = data, idx = info$idx, market = info$market_id,
                       year = info$year_id, market_index = info$market_index,
                       market_year_index = info$market_year_index)
-  unit$leaders <- select(leadersPost, "leadersPost")
-  unit$core <- select(corePost, "corePost")
+  unit$leaders <- by_product(leadersPost, "leadersPost")
+  unit$core <- by_product(corePost, "corePost")
   unit
 }
 

@@ -107,7 +107,7 @@ test_that("panel ownership follows local product labels across years and row ord
   testthat::local_mocked_bindings(.posterior_extract = function(...) {
     list(a_market = 6, s0_prob = matrix(c(.2, .2), nrow = 1L))
   }, .package = "antitrustBayes")
-  run <- function(value) simulate(fit, value, year = 1:2, mc.cores = 1L,
+  run <- function(value, ...) simulate(fit, value, ..., year = 1:2, mc.cores = 1L,
     labels = panel$product, demand_anchoring = "observed")
   both <- run(c(p1 = "b"))
   expect_equal(unname(both@n_valid), c(1L, 1L))
@@ -115,6 +115,11 @@ test_that("panel ownership follows local product labels across years and row ord
   separate <- run(list(unit_1_1 = c(p1 = "b"), unit_1_2 = c(p3 = "b")))
   expect_equal(separate@price_post, run(c("b", "b", "c", "b", "b", "a"))@price_post)
   expect_error(run(stats::setNames(panel$group, panel$product)), "unique product labels")
+  labeled <- run(c(p1 = "b"), mcDelta = c(p1 = -.1), subset = c(p3 = FALSE, p1 = TRUE, p2 = TRUE))
+  ordered <- run(c(p1 = "b"), mcDelta = c(-.1, 0, 0, 0, 0, -.1),
+                 subset = c(TRUE, TRUE, FALSE, FALSE, TRUE, TRUE))
+  expect_equal(unname(labeled@n_valid), c(1L, 1L))
+  expect_equal(labeled@price_post, ordered@price_post)
 })
 
 test_that("a failed reconstruction preserves its draw position and failure stage", {
@@ -178,5 +183,110 @@ test_that("stored equilibria preserve market, draw and pricing stage for each ga
       bad <- checkEquilibrium(sim, level = "full")
       expect_true(any(bad$row == 1 & bad$stage == "post" & bad$status == "fail"))
     }
+  }
+})
+
+test_that("named masks and costs select the same products on every posterior route", {
+  for (structure in c("simultaneous", "stackelberg", "fringe")) {
+    fit <- .pipeline_fit(structure)
+    plan <- posterior_policy_draws(fit, n_draws = 2L, seed = 27L)
+    run <- function(...) simulate(fit, ..., draw_plan = plan, mc.cores = 1L)
+    keep <- c(p3 = FALSE, p1 = TRUE, p2 = TRUE)
+    change <- antitrust::counterfactual(exit = keep, costs = c(p2 = -.03, p1 = -.01))
+    expect_identical(antitrust::validate_counterfactual(fit, change), change)
+    owners <- c("a", "b", "c")
+    positional <- run(owners, subset = c(TRUE, TRUE, FALSE), mcDelta = c(-.01, -.03, 0))
+    for (out in list(run(change), run(owners, subset = keep, mcDelta = c(p2 = -.03, p1 = -.01)))) {
+      expect_identical(out@metadata$draw_indices, plan$draw_indices)
+      expect_equal(out@n_valid[[1L]], 2L)
+      expect_equal(out@price_post, positional@price_post)
+      for (x in out@sims[[1L]]) {
+        expect_identical(unname(x@subset), c(TRUE, TRUE, FALSE))
+        expect_equal(unname(x@mcPost[1:2]), unname(x@mcPre[1:2]) * c(.99, .97))
+      }
+    }
+    path <- antitrust::add_step(change, quality = c(p1 = .05))
+    expect_identical(antitrust::validate_counterfactual(fit, path), path)
+    out <- run(path)
+    expect_equal(out@n_valid[[1L]], 2L)
+    for (i in seq_along(out@sims[[1L]])) {
+      last <- antitrust::final_result(out@sims[[1L]][[i]])
+      expect_identical(unname(last@subset), c(TRUE, TRUE, FALSE))
+      expect_equal(unname(last@pricePre[1:2]), unname(positional@price_post[[1L]][i, 1:2]))
+      expect_equal(unname(last@mcPost[1:2]), unname(positional@sims[[1L]][[i]]@mcPost[1:2]))
+    }
+    quality <- run(antitrust::counterfactual(quality = c(p1 = .05)))
+    expect_equal(quality@n_valid[[1L]], 2L)
+  }
+})
+
+test_that("Bayesian preflight validates fitted identities without reconstructing draws", {
+  for (structure in c("simultaneous", "stackelberg", "fringe")) {
+    fit <- .pipeline_fit(structure)
+    check <- function(x) antitrust::validate_counterfactual(fit, x)
+    caps <- antitrust::model_capabilities(fit)
+    expect_identical(caps$status[caps$operation == "entry"],
+                     if (structure == "simultaneous") "conditional" else "unavailable")
+    for (bad in list(c(p1 = TRUE), c(p1 = TRUE, p1 = TRUE, p2 = FALSE),
+                     c(p1 = TRUE, p3 = FALSE, wrong = TRUE), c(TRUE, FALSE, NA),
+                     c(p1 = FALSE, p2 = TRUE, TRUE), rep(FALSE, 3))) {
+      expect_error(check(antitrust::counterfactual(exit = bad)))
+    }
+    removed <- antitrust::counterfactual(exit = "p2")
+    expect_error(check(antitrust::add_step(removed, costs = c(p2 = .01))), "inactive")
+    expect_error(check(antitrust::add_step(removed, ownership = c(p2 = "a"))), "inactive")
+    expect_error(check(antitrust::counterfactual(costs = c(wrong = .01))), "unknown")
+    expect_error(check(antitrust::counterfactual(tariff = .2)), "tariff")
+  }
+})
+
+test_that("structural preflight validates ownership axes and follows combined products", {
+  fit <- .pipeline_fit("simultaneous")
+  check <- function(x) antitrust::validate_counterfactual(fit, x)
+  matrix <- diag(3)
+  dimnames(matrix) <- list(paste0("p", 1:3), paste0("p", 1:3))
+  reordered <- matrix[3:1, c(2, 1, 3)]
+  expect_identical(.bayes_ownership_matrix(reordered, paste0("p", 1:3)), matrix)
+  for (bad in list(-matrix, matrix * 2, matrix * Inf, matrix[1:2, ], matrix[c(1, 1, 3), ])) {
+    expect_error(check(antitrust::counterfactual(ownership = bad)))
+  }
+  merge <- antitrust::counterfactual(ownership = c(p2 = "a"),
+    combine = list(products = c("p1", "p2"), label = "merged"))
+  path <- antitrust::add_step(merge, costs = c(merged = -.1))
+  expect_identical(check(path), path)
+  solved <- simulate(fit, path, n_draws = 2L, seed = 27L, mc.cores = 1L)
+  expect_equal(solved@n_valid[[1L]], 2L)
+  expect_true(all(is.na(solved@price_post[[1L]][, c("p1", "p2")])))
+  expect_true(all(is.finite(solved@price_post[[1L]][, "merged"])))
+  expect_error(check(antitrust::add_step(merge, costs = c(p1 = -.1))), "inactive")
+  expect_error(check(antitrust::add_step(merge, exit = "missing")), "labels")
+  enter <- antitrust::counterfactual(entry = antitrust::entrant("p4", 2, .5),
+                                    costs = c(p4 = -.01))
+  expect_identical(check(enter), enter)
+  expect_error(check(antitrust::add_step(enter, entry = antitrust::entrant("p4", 1, .5))),
+               "unique")
+})
+
+test_that("native role assignments only select surviving products", {
+  for (game in c("stackelberg", "fringe")) {
+    fit <- .pipeline_fit(game)
+    run <- function(...) simulate(fit, antitrust::counterfactual(...),
+                                  n_draws = 2L, seed = 27L, mc.cores = 1L)
+    retired <- run(exit = "p1")
+    expect_equal(retired@n_valid[[1L]], 2L)
+    for (x in retired@sims[[1L]]) {
+      roles <- if (game == "stackelberg") x@leadersPost else x@corePost
+      expect_false("a" %in% roles)
+    }
+    policy <- if (game == "stackelberg") antitrust::counterfactual(
+      ownership = c(p2 = "a"), exit = "p1", leader = "p1") else antitrust::counterfactual(
+      ownership = c(p2 = "a"), exit = "p1", core = "p1")
+    expect_error(antitrust::validate_counterfactual(fit, policy), "active")
+    role <- function(mask) if (game == "stackelberg") antitrust::counterfactual(
+      exit = "p1", leader = mask) else antitrust::counterfactual(exit = "p1", core = mask)
+    partial <- role(c(p2 = TRUE))
+    expect_error(antitrust::validate_counterfactual(fit, partial), "cover all")
+    complete <- role(c(p3 = FALSE, p1 = FALSE, p2 = TRUE))
+    expect_identical(antitrust::validate_counterfactual(fit, complete), complete)
   }
 })

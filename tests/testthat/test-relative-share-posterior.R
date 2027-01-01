@@ -460,10 +460,11 @@ test_that("relative exact-role policies reuse their rho-conditioned quality and 
       for (position in 1:2) {
         source <- prepared$models[[1L]][[position]]
         expect_identical(attr(source, "bayes_policy_draw")$draw_index, plan$draw_indices[[position]])
-        promoted <- trade::as_trade_fit(source, policy = "tariff", tariffPre = 0,
-          cost_basis = "effective", margin_basis = "net_revenue")
+        promoted <- .promote_policy_baseline(source)
         solved <- suppressWarnings(trade::simulate(promoted, tariffPost = c(0, .2, .2)))
         before <- trade::tariff_accounts(solved, pre = TRUE)
+        expect_equal(as.numeric(before$physical_cost),
+                     as.numeric(antitrust::calcMC(source, pre = TRUE)), tolerance = 1e-10)
         after <- trade::tariff_accounts(solved, pre = FALSE)
         expect_true(all(is.finite(after$price)))
         expect_equal(after$physical_cost, before$physical_cost, tolerance = 1e-12)

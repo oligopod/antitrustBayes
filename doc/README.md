@@ -16,8 +16,10 @@ selected paper results. See the [estimation and policy reference](estimation_ref
 for the model equations, priors, backend choices and saved-fit conventions.
 
 Conventional and native posterior simulations share unit preparation, draw
-execution and failure reporting. Named ownership vectors update products by
-label. See the [simulation regressions](../tests/testthat/test-simulation-pipeline.R)
+execution and failure reporting. Named ownership and cost vectors update products by
+label. Named logical exit masks cover the full lineup and retain TRUE entries.
+The [Bayesian policy methods](../R/simulation_capabilities.R) check proposed
+changes against each fitted market before posterior draws are selected. See the [simulation regressions](../tests/testthat/test-simulation-pipeline.R)
 for panel selection, exact roles, ambiguous labels and failed draws.
 The [supplied-conduct tests](../tests/testthat/test-supplied-conduct.R) check
 smooth-fringe summaries against realized margins and simulated prices,
